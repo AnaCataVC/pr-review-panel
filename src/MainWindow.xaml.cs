@@ -24,6 +24,17 @@ public partial class MainWindow : Window
         _ => "Revisar",
     };
 
+    public void SetAccount(string login, string org)
+    {
+        if (string.IsNullOrWhiteSpace(login))
+        {
+            AccountBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+        AccountText.Text = string.IsNullOrWhiteSpace(org) ? $"@{login}" : $"@{login} · {org}";
+        AccountBadge.Visibility = Visibility.Visible;
+    }
+
     public void SetBusy(bool busy)
     {
         RefreshButton.IsEnabled = !busy;
@@ -62,6 +73,7 @@ public partial class MainWindow : Window
     {
         _last = s;
         _lastOrg = org;
+        SetAccount(s.Login, org);
         var now = s.FetchedAt;
         int respond = s.Todo.Count(t => t.Kind == TodoKind.Respond);
         int reReview = s.Todo.Count(t => t.Kind == TodoKind.ReReview);

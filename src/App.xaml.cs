@@ -147,6 +147,7 @@ public partial class App : Application
                 settings.Login = await _gh.GetActiveLoginAsync(cts.Token);
                 settings.Save();
             }
+            _window.SetAccount(settings.Login, settings.Org);
             _timer.Interval = TimeSpan.FromMinutes(settings.SafeRefreshMinutes);
             _timer.Start();
 

@@ -39,7 +39,12 @@
         <TextBlock x:Name="Headline" Text="Cargando PRs…" FontFamily="{StaticResource FontDisplay}" FontSize="34" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <TextBlock x:Name="Status" Margin="0,6,0,0" Foreground="{DynamicResource Text2}" FontSize="13" TextWrapping="Wrap"/>
       </StackPanel>
-      <Button x:Name="RefreshButton" Grid.Column="1" Style="{StaticResource PrimaryButton}" Content="Actualizar" VerticalAlignment="Top" Click="Refresh_Click"/>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+        <Border x:Name="AccountBadge" Style="{StaticResource Pill}" Background="{DynamicResource SurfaceSunken}" BorderBrush="{DynamicResource BorderSubtle}" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed">
+          <TextBlock x:Name="AccountText" Foreground="{DynamicResource Text1}" FontSize="12" FontWeight="SemiBold"/>
+        </Border>
+        <Button x:Name="RefreshButton" Style="{StaticResource PrimaryButton}" Content="Actualizar" Click="Refresh_Click"/>
+      </StackPanel>
     </Grid>
 
     <UniformGrid Grid.Row="1" Rows="1" Margin="0,0,-12,24">

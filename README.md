@@ -10,8 +10,11 @@ The tray icon shows how many PRs wait on you, and a notification appears when a 
   1. *Responder*: your PRs with a change request newer than your last commit, an unresolved thread where someone else has the last word, or a comment after your latest activity.
   2. *Re-review*: PRs where you requested changes or only commented, and the author has since pushed or replied.
   3. *Revisar*: PRs where your review was requested and you have not reviewed yet. A comment-only review counts as reviewed.
-- **Como revisora**: every open PR where you are a reviewer, with your verdict and what it asks of you.
-- **Mis PRs**: all your open PRs, with who reviewed and who is still pending.
+- **Como revisora**: every open PR where you are a reviewer, with its overall review status, your verdict and what it asks of you.
+- **Mis PRs**: all your open PRs, with overall review status, who reviewed and who is still pending.
+- **Listos para mergear**: your open, non-draft, non-hold PRs that are approved and ready to merge.
+
+Each PR row shows its overall review status (`Aprobado`, `Cambios pedidos`, `Comentado`, `Pendiente`, `Draft`) and supports right-clicking to **Copiar link** or **Abrir en GitHub**. The header also displays the active `@login` (and organization filter, if set).
 
 Drafts, titles starting with `WIP` and hold labels (`wip`, `do not review`, `on hold`, `blocked`) are treated as on hold.
 

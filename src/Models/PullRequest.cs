@@ -27,7 +27,8 @@ public sealed record PullRequest(
     IReadOnlyList<Comment> Comments,
     IReadOnlyList<ReviewThread> Threads,
     DateTimeOffset? LastCommitAt,
-    DateTimeOffset? ReviewRequestedAt)
+    DateTimeOffset? ReviewRequestedAt,
+    string? ReviewDecision = null)
 {
     public string Key => $"{Repo}#{Number}";
 }

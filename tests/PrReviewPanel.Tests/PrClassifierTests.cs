@@ -169,4 +169,40 @@ public class PrClassifierTests
         var snap = PrClassifier.Classify(prs, Me, At(5));
         Assert.Equal([TodoKind.Respond, TodoKind.ReReview, TodoKind.Review], snap.Todo.Select(t => t.Kind));
     }
+
+    // ---- review status & ready to merge ----
+
+    [Fact]
+    public void Review_status_reflects_draft_changes_requested_approved_commented_and_pending()
+    {
+        Assert.Equal(PrReviewStatus.Draft, PrClassifier.ReviewStatusOf(Pr(draft: true, reviews: [R("rev", "APPROVED", 2)])));
+        Assert.Equal(PrReviewStatus.ChangesRequested, PrClassifier.ReviewStatusOf(Pr(reviews: [R("a", "APPROVED", 2), R("b", "CHANGES_REQUESTED", 3)])));
+        Assert.Equal(PrReviewStatus.Approved, PrClassifier.ReviewStatusOf(Pr(reviews: [R("a", "APPROVED", 2)])));
+        Assert.Equal(PrReviewStatus.Commented, PrClassifier.ReviewStatusOf(Pr(reviews: [R("a", "COMMENTED", 2)])));
+        Assert.Equal(PrReviewStatus.Pending, PrClassifier.ReviewStatusOf(Pr()));
+    }
+
+    [Fact]
+    public void Review_decision_review_required_keeps_status_non_approved()
+    {
+        var pr = new PullRequest("repo", 10, "feat: x", "https://github.com/org/repo/pull/10", A(Me), false, T0, At(1),
+            [], [], [R("a", "APPROVED", 2)], [], [], T0, null, "REVIEW_REQUIRED");
+        Assert.Equal(PrReviewStatus.Pending, PrClassifier.ReviewStatusOf(pr));
+    }
+
+    [Fact]
+    public void Ready_to_merge_includes_only_non_hold_approved_authored_PRs()
+    {
+        var prs = new[]
+        {
+            Pr(number: 1, author: Me, reviews: [R("a", "APPROVED", 2)]),
+            Pr(number: 2, author: Me, draft: true, reviews: [R("a", "APPROVED", 2)]),
+            Pr(number: 3, author: Me, title: "WIP: hold", reviews: [R("a", "APPROVED", 2)]),
+            Pr(number: 4, author: Me, reviews: [R("a", "APPROVED", 2), R("b", "CHANGES_REQUESTED", 3)]),
+            Pr(number: 5, author: "other", reviews: [R(Me, "APPROVED", 2)]),
+        };
+        var snap = PrClassifier.Classify(prs, Me, At(5));
+        Assert.Single(snap.ReadyToMergeList);
+        Assert.Equal(1, snap.ReadyToMergeList[0].Pr.Number);
+    }
 }

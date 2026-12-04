@@ -21,6 +21,13 @@
       <Setter Property="MinHeight" Value="22"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
+    <ContextMenu x:Key="PrRowContextMenu">
+      <MenuItem Header="Copiar link" Click="CopyLink_Click"/>
+      <MenuItem Header="Abrir en GitHub" Click="OpenLink_Click"/>
+    </ContextMenu>
+    <Style x:Key="PrDataGridRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+      <Setter Property="ContextMenu" Value="{StaticResource PrRowContextMenu}"/>
+    </Style>
   </Window.Resources>
 
   <Grid Margin="32,28,32,28">
@@ -94,11 +101,12 @@
               <ItemsControl x:Name="TodoList">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="16,14">
+                    <Border BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="16,14" Background="Transparent" ContextMenu="{StaticResource PrRowContextMenu}">
                       <Grid>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="112"/>
                           <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
                           <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource Pill}" Background="{Binding KindBg}" BorderBrush="{Binding KindBorder}" VerticalAlignment="Top" Margin="0,1,0,0">
@@ -111,7 +119,10 @@
                           </TextBlock>
                           <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text2}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
-                        <TextBlock Grid.Column="2" Text="{Binding Age}" Foreground="{DynamicResource Text3}" FontSize="13" Margin="16,1,0,0" Typography.NumeralAlignment="Tabular"/>
+                        <Border Grid.Column="2" Style="{StaticResource Pill}" Background="{Binding ReviewStatusBg}" BorderBrush="{Binding ReviewStatusBorder}" VerticalAlignment="Top" Margin="12,1,0,0">
+                          <TextBlock Text="{Binding ReviewStatusLabel}" Foreground="{Binding ReviewStatusInk}" FontSize="12" FontWeight="SemiBold"/>
+                        </Border>
+                        <TextBlock Grid.Column="3" Text="{Binding Age}" Foreground="{DynamicResource Text3}" FontSize="13" Margin="16,1,0,0" Typography.NumeralAlignment="Tabular"/>
                       </Grid>
                     </Border>
                   </DataTemplate>
@@ -130,13 +141,14 @@
 
       <TabItem x:Name="ReviewerTab" Header="Como revisora">
         <Border Style="{StaticResource Card}" Padding="4">
-          <DataGrid x:Name="ReviewerGrid">
+          <DataGrid x:Name="ReviewerGrid" RowStyle="{StaticResource PrDataGridRow}">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="PR" Width="Auto" SortMemberPath="Ref">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock><Hyperlink NavigateUri="{Binding Url}" RequestNavigate="Link_RequestNavigate"><Run Text="{Binding Ref, Mode=OneWay}"/></Hyperlink></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Título" Binding="{Binding Title}" Width="*"/>
               <DataGridTextColumn Header="Autor" Binding="{Binding Author}" Width="Auto"/>
+              <DataGridTextColumn Header="Estado PR" Binding="{Binding ReviewStatus}" Width="Auto"/>
               <DataGridTextColumn Header="Tu veredicto" Binding="{Binding Verdict}" Width="Auto"/>
               <DataGridTextColumn Header="Acción" Binding="{Binding Action}" Width="Auto"/>
               <DataGridTextColumn Header="Detalle" Binding="{Binding Reason}" Width="Auto"/>
@@ -148,7 +160,25 @@
 
       <TabItem x:Name="AuthorTab" Header="Mis PRs">
         <Border Style="{StaticResource Card}" Padding="4">
-          <DataGrid x:Name="AuthorGrid">
+          <DataGrid x:Name="AuthorGrid" RowStyle="{StaticResource PrDataGridRow}">
+            <DataGrid.Columns>
+              <DataGridTemplateColumn Header="PR" Width="Auto" SortMemberPath="Ref">
+                <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock><Hyperlink NavigateUri="{Binding Url}" RequestNavigate="Link_RequestNavigate"><Run Text="{Binding Ref, Mode=OneWay}"/></Hyperlink></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Título" Binding="{Binding Title}" Width="*"/>
+              <DataGridTextColumn Header="Estado PR" Binding="{Binding ReviewStatus}" Width="Auto"/>
+              <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="Auto"/>
+              <DataGridTextColumn Header="Reviews" Binding="{Binding Reviews}" Width="Auto"/>
+              <DataGridTextColumn Header="Revisores pendientes" Binding="{Binding Pending}" Width="Auto"/>
+              <DataGridTextColumn Header="Actualizado" Binding="{Binding Updated}" SortMemberPath="UpdatedSort" Width="Auto"/>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+      </TabItem>
+
+      <TabItem x:Name="ReadyToMergeTab" Header="Listos para mergear">
+        <Border Style="{StaticResource Card}" Padding="4">
+          <DataGrid x:Name="ReadyToMergeGrid" RowStyle="{StaticResource PrDataGridRow}">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="PR" Width="Auto" SortMemberPath="Ref">
                 <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock><Hyperlink NavigateUri="{Binding Url}" RequestNavigate="Link_RequestNavigate"><Run Text="{Binding Ref, Mode=OneWay}"/></Hyperlink></TextBlock></DataTemplate></DataGridTemplateColumn.CellTemplate>
@@ -156,7 +186,6 @@
               <DataGridTextColumn Header="Título" Binding="{Binding Title}" Width="*"/>
               <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="Auto"/>
               <DataGridTextColumn Header="Reviews" Binding="{Binding Reviews}" Width="Auto"/>
-              <DataGridTextColumn Header="Revisores pendientes" Binding="{Binding Pending}" Width="Auto"/>
               <DataGridTextColumn Header="Actualizado" Binding="{Binding Updated}" SortMemberPath="UpdatedSort" Width="Auto"/>
             </DataGrid.Columns>
           </DataGrid>

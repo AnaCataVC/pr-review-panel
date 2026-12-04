@@ -24,6 +24,15 @@ public partial class MainWindow : Window
         _ => "Revisar",
     };
 
+    public static string ReviewStatusLabel(PrReviewStatus s) => s switch
+    {
+        PrReviewStatus.Approved => "Aprobado",
+        PrReviewStatus.ChangesRequested => "Cambios pedidos",
+        PrReviewStatus.Commented => "Comentado",
+        PrReviewStatus.Draft => "Draft",
+        _ => "Pendiente",
+    };
+
     public void SetAccount(string login, string org)
     {
         if (string.IsNullOrWhiteSpace(login))
@@ -99,22 +108,42 @@ public partial class MainWindow : Window
         TodoTab.Header = $"Te toca ({s.Todo.Count})";
         ReviewerTab.Header = $"Como revisora ({s.Reviewer.Count})";
         AuthorTab.Header = $"Mis PRs ({s.Author.Count})";
+        ReadyToMergeTab.Header = $"Listos para mergear ({s.ReadyToMergeList.Count})";
 
         TodoList.ItemsSource = s.Todo.Select(t => new TodoRow(t, now, this)).ToList();
         TodoEmpty.Visibility = s.Todo.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ReviewerGrid.ItemsSource = s.Reviewer.Select(r => new ReviewerRow(r, now)).ToList();
         AuthorGrid.ItemsSource = s.Author.Select(a => new AuthorRow(a, s.Login, now)).ToList();
+        ReadyToMergeGrid.ItemsSource = s.ReadyToMergeList.Select(a => new AuthorRow(a, s.Login, now)).ToList();
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
 
     private void Link_RequestNavigate(object sender, RequestNavigateEventArgs e)
     {
-        // URLs come from the GitHub API; only ever hand github.com pages to the shell.
-        if (e.Uri is { Scheme: "https", Host: "github.com" })
-            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        OpenGitHubUri(e.Uri);
         e.Handled = true;
     }
+
+    private static void OpenGitHubUri(Uri? uri)
+    {
+        // URLs come from the GitHub API; only ever hand github.com pages to the shell.
+        if (uri is { Scheme: "https", Host: "github.com" })
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+    }
+
+    private static Uri? RowUri(object sender) =>
+        ((sender as System.Windows.Controls.MenuItem)?.Parent as System.Windows.Controls.ContextMenu)?.PlacementTarget is FrameworkElement el
+        && el.DataContext is IPrRow row
+            ? row.Url
+            : null;
+
+    private void CopyLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowUri(sender) is { } uri) Clipboard.SetText(uri.AbsoluteUri);
+    }
+
+    private void OpenLink_Click(object sender, RoutedEventArgs e) => OpenGitHubUri(RowUri(sender));
 
     internal static string Ago(DateTimeOffset when, DateTimeOffset now)
     {
@@ -126,13 +155,40 @@ public partial class MainWindow : Window
 
     private static string Short(DateTimeOffset when) => when.ToLocalTime().ToString("dd MMM HH:mm", Es);
 
-    public sealed class TodoRow(TodoItem t, DateTimeOffset now, FrameworkElement res)
+    public interface IPrRow
+    {
+        Uri Url { get; }
+    }
+
+    public sealed class TodoRow(TodoItem t, DateTimeOffset now, FrameworkElement res) : IPrRow
     {
         public string KindLabel { get; } = MainWindow.KindLabel(t.Kind);
         private static string Tone(TodoKind k) => k switch { TodoKind.Respond => "Pink", TodoKind.ReReview => "Blue", _ => "Lilac" };
         public Brush KindBg { get; } = (Brush)res.FindResource(Tone(t.Kind) + "Bg");
         public Brush KindBorder { get; } = (Brush)res.FindResource(Tone(t.Kind) + "Border");
         public Brush KindInk { get; } = (Brush)res.FindResource(Tone(t.Kind) + "Ink");
+        public string ReviewStatusLabel { get; } = MainWindow.ReviewStatusLabel(t.ReviewStatus);
+        public Brush ReviewStatusBg { get; } = (Brush)res.FindResource(t.ReviewStatus switch
+        {
+            PrReviewStatus.Approved => "MintBg",
+            PrReviewStatus.ChangesRequested => "PinkBg",
+            PrReviewStatus.Commented => "BlueBg",
+            _ => "SurfaceSunken",
+        });
+        public Brush ReviewStatusBorder { get; } = (Brush)res.FindResource(t.ReviewStatus switch
+        {
+            PrReviewStatus.Approved => "MintBorder",
+            PrReviewStatus.ChangesRequested => "PinkBorder",
+            PrReviewStatus.Commented => "BlueBorder",
+            _ => "BorderSubtle",
+        });
+        public Brush ReviewStatusInk { get; } = (Brush)res.FindResource(t.ReviewStatus switch
+        {
+            PrReviewStatus.Approved => "MintInk",
+            PrReviewStatus.ChangesRequested => "PinkInk",
+            PrReviewStatus.Commented => "BlueInk",
+            _ => "Text2",
+        });
         public string Ref { get; } = t.Pr.Key;
         public Uri Url { get; } = new(t.Pr.Url);
         public string Title { get; } = t.Pr.Title;
@@ -140,12 +196,13 @@ public partial class MainWindow : Window
         public string Age { get; } = Ago(t.Since, now);
     }
 
-    public sealed class ReviewerRow(ReviewerItem r, DateTimeOffset now)
+    public sealed class ReviewerRow(ReviewerItem r, DateTimeOffset now) : IPrRow
     {
         public string Ref { get; } = r.Pr.Key;
         public Uri Url { get; } = new(r.Pr.Url);
         public string Title { get; } = r.Pr.Title;
         public string Author { get; } = r.Pr.Author.Login;
+        public string ReviewStatus { get; } = ReviewStatusLabel(r.ReviewStatus);
         public string Verdict { get; } = r.Verdict switch
         {
             Models.Verdict.Approved => "Aprobado",
@@ -166,11 +223,12 @@ public partial class MainWindow : Window
         public DateTimeOffset UpdatedSort { get; } = r.Pr.UpdatedAt;
     }
 
-    public sealed class AuthorRow(AuthorItem a, string login, DateTimeOffset now)
+    public sealed class AuthorRow(AuthorItem a, string login, DateTimeOffset now) : IPrRow
     {
         public string Ref { get; } = a.Pr.Key;
         public Uri Url { get; } = new(a.Pr.Url);
         public string Title { get; } = a.Pr.Title;
+        public string ReviewStatus { get; } = ReviewStatusLabel(a.ReviewStatus);
         public string Status { get; } = a.PendingMyResponse ? "Responder: " + string.Join(" · ", a.Reasons)
             : a.Pr.IsDraft ? "Draft" : "Limpio";
         public string Reviews { get; } = Summarize(a.Pr, login);

@@ -36,22 +36,29 @@ public static class PrClassifier
         var todo = new List<TodoItem>();
         foreach (var a in author.Where(a => a.PendingMyResponse))
         {
-            todo.Add(new TodoItem(TodoKind.Respond, a.Pr, LatestOthersActivity(a.Pr, login) ?? a.Pr.UpdatedAt, string.Join(" · ", a.Reasons)));
+            todo.Add(new TodoItem(TodoKind.Respond, a.Pr, LatestOthersActivity(a.Pr, login) ?? a.Pr.UpdatedAt, string.Join(" · ", a.Reasons), a.ReviewStatus));
         }
         foreach (var r in reviewer)
         {
             if (r.Action == ReviewerAction.ReReview)
-                todo.Add(new TodoItem(TodoKind.ReReview, r.Pr, r.MyLastReviewAt ?? r.Pr.UpdatedAt, r.Reason));
+                todo.Add(new TodoItem(TodoKind.ReReview, r.Pr, r.MyLastReviewAt ?? r.Pr.UpdatedAt, r.Reason, r.ReviewStatus));
             else if (r.Action == ReviewerAction.Review)
-                todo.Add(new TodoItem(TodoKind.Review, r.Pr, r.Pr.ReviewRequestedAt ?? r.Pr.CreatedAt, r.Reason));
+                todo.Add(new TodoItem(TodoKind.Review, r.Pr, r.Pr.ReviewRequestedAt ?? r.Pr.CreatedAt, r.Reason, r.ReviewStatus));
         }
+
+        var readyToMerge = author
+            .Where(a => !IsHold(a.Pr, out _) && a.ReviewStatus == PrReviewStatus.Approved)
+            .OrderBy(a => a.PendingMyResponse)
+            .ThenByDescending(a => a.Pr.UpdatedAt)
+            .ToList();
 
         return new Snapshot(
             fetchedAt,
             login,
             reviewer.OrderBy(r => r.Action).ThenByDescending(r => r.Pr.UpdatedAt).ToList(),
             author.OrderByDescending(a => a.PendingMyResponse).ThenByDescending(a => a.Pr.UpdatedAt).ToList(),
-            todo.OrderBy(t => t.Kind).ThenBy(t => t.Since).ToList());
+            todo.OrderBy(t => t.Kind).ThenBy(t => t.Since).ToList(),
+            readyToMerge);
     }
 
     internal static bool IsReviewer(PullRequest pr, string login) =>
@@ -61,27 +68,28 @@ public static class PrClassifier
     {
         var mine = pr.Reviews.Where(r => Same(r.Author.Login, login)).OrderBy(r => r.SubmittedAt).ToList();
         var verdict = VerdictOf(mine);
+        var status = ReviewStatusOf(pr);
         DateTimeOffset? lastReview = mine.Count > 0 ? mine[^1].SubmittedAt : null;
         var activity = lastReview is { } since && AuthorActedAfter(pr, since);
 
         // Rule 0: a hold wins over everything, including an existing review.
         if (IsHold(pr, out var holdReason))
-            return new ReviewerItem(pr, verdict, lastReview, activity, ReviewerAction.Hold, holdReason);
+            return new ReviewerItem(pr, verdict, lastReview, activity, ReviewerAction.Hold, holdReason, status);
 
         // Rule 1: no review of mine of any kind, COMMENTED included.
         if (verdict == Verdict.NoReview)
-            return new ReviewerItem(pr, verdict, null, false, ReviewerAction.Review, "Sin review tuya");
+            return new ReviewerItem(pr, verdict, null, false, ReviewerAction.Review, "Sin review tuya", status);
 
         // Rule 2: approval stands; later commits are informational only.
         if (verdict == Verdict.Approved)
             return new ReviewerItem(pr, verdict, lastReview, activity, ReviewerAction.Approved,
-                activity ? "Aprobado; el autor siguió moviéndolo" : "Aprobado");
+                activity ? "Aprobado; el autor siguió moviéndolo" : "Aprobado", status);
 
         // Rules 3 and 4: not approved, so it depends on whether the author moved since my last review.
         return activity
             ? new ReviewerItem(pr, verdict, lastReview, true, ReviewerAction.ReReview,
-                verdict == Verdict.ChangesRequested ? "Pediste cambios y el autor respondió" : "Comentaste y el autor respondió")
-            : new ReviewerItem(pr, verdict, lastReview, false, ReviewerAction.WaitingOnAuthor, "Esperando al autor");
+                verdict == Verdict.ChangesRequested ? "Pediste cambios y el autor respondió" : "Comentaste y el autor respondió", status)
+            : new ReviewerItem(pr, verdict, lastReview, false, ReviewerAction.WaitingOnAuthor, "Esperando al autor", status);
     }
 
     internal static AuthorItem ClassifyAuthored(PullRequest pr, string login)
@@ -116,7 +124,39 @@ public static class PrClassifier
         if (commenters.Count > 0)
             reasons.Add($"Comentario nuevo de {string.Join(", ", commenters)}");
 
-        return new AuthorItem(pr, reasons.Count > 0, threads, reasons);
+        return new AuthorItem(pr, reasons.Count > 0, threads, reasons, ReviewStatusOf(pr));
+    }
+
+    internal static PrReviewStatus ReviewStatusOf(PullRequest pr)
+    {
+        if (pr.IsDraft) return PrReviewStatus.Draft;
+
+        var latestByReviewer = pr.Reviews
+            .Where(r => !Same(r.Author.Login, pr.Author.Login) && !r.Author.IsBot)
+            .GroupBy(r => r.Author.Login, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderBy(r => r.SubmittedAt).LastOrDefault(r => r.State is "APPROVED" or "CHANGES_REQUESTED")
+                         ?? g.OrderBy(r => r.SubmittedAt).Last())
+            .ToList();
+
+        if (latestByReviewer.Any(r => r.State == "CHANGES_REQUESTED")
+            || string.Equals(pr.ReviewDecision, "CHANGES_REQUESTED", StringComparison.OrdinalIgnoreCase))
+            return PrReviewStatus.ChangesRequested;
+
+        if (string.Equals(pr.ReviewDecision, "APPROVED", StringComparison.OrdinalIgnoreCase))
+            return PrReviewStatus.Approved;
+
+        if (string.Equals(pr.ReviewDecision, "REVIEW_REQUIRED", StringComparison.OrdinalIgnoreCase))
+            return latestByReviewer.Any(r => r.State == "COMMENTED")
+                ? PrReviewStatus.Commented
+                : PrReviewStatus.Pending;
+
+        if (latestByReviewer.Any(r => r.State == "APPROVED"))
+            return PrReviewStatus.Approved;
+
+        if (latestByReviewer.Any(r => r.State == "COMMENTED"))
+            return PrReviewStatus.Commented;
+
+        return PrReviewStatus.Pending;
     }
 
     internal static Verdict VerdictOf(IReadOnlyList<Review> mineOldestFirst)

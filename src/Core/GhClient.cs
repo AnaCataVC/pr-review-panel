@@ -23,7 +23,7 @@ public sealed class GhClient
             pageInfo { hasNextPage endCursor }
             nodes {
               ... on PullRequest {
-                number title url isDraft createdAt updatedAt
+                number title url isDraft reviewDecision createdAt updatedAt
                 repository { name }
                 author { login __typename }
                 labels(first: 10) { nodes { name } }
@@ -121,6 +121,10 @@ public sealed class GhClient
         var labels = new List<string>();
         foreach (var l in Nodes(n, "labels")) labels.Add(l.GetProperty("name").GetString() ?? "");
 
+        string? reviewDecision = n.TryGetProperty("reviewDecision", out var rd) && rd.ValueKind == JsonValueKind.String
+            ? rd.GetString()
+            : null;
+
         return new PullRequest(
             n.GetProperty("repository").GetProperty("name").GetString() ?? "",
             n.GetProperty("number").GetInt32(),
@@ -130,7 +134,7 @@ public sealed class GhClient
             n.GetProperty("isDraft").GetBoolean(),
             Date(n, "createdAt"),
             Date(n, "updatedAt"),
-            labels, pending, reviews, comments, threads, lastCommit, requestedAt);
+            labels, pending, reviews, comments, threads, lastCommit, requestedAt, reviewDecision);
     }
 
     private static IEnumerable<JsonElement> Nodes(JsonElement parent, string name) =>

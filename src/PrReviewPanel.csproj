@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <!-- WPF and WinForms both define Application, MessageBox, etc.; explicit usings avoid the clash. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- WinForms is only used for the tray NotifyIcon, which WPF lacks. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>PrReviewPanel</RootNamespace>
+    <AssemblyName>PrReviewPanel</AssemblyName>
+    <LangVersion>13.0</LangVersion>
+    <Deterministic>true</Deterministic>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationIcon>..\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\icon.ico" Link="icon.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PrReviewPanel.Tests" />
+  </ItemGroup>
+
+</Project>

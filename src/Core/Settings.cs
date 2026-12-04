@@ -1,0 +1,50 @@
+using System;
+using System.IO;
+using System.Text.Json;
+
+namespace PrReviewPanel.Core;
+
+/// <summary>User settings in %APPDATA%\PrReviewPanel\settings.json, edited by hand from the tray menu.</summary>
+public sealed class Settings
+{
+    /// <summary>GitHub account whose reviews and PRs are tracked. Empty: seeded from gh's active account.</summary>
+    public string Login { get; set; } = "";
+
+    /// <summary>Organization to limit the search to. Empty: every repo the account is involved in.</summary>
+    public string Org { get; set; } = "";
+
+    public int RefreshMinutes { get; set; } = 15;
+
+    /// <summary>"system" follows the Windows app theme; "light" or "dark" pin one.</summary>
+    public string Theme { get; set; } = "system";
+
+    public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PrReviewPanel");
+
+    public static string FilePath => Path.Combine(Dir, "settings.json");
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static Settings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+        }
+        catch (JsonException)
+        {
+            // A hand-edit broke the file: run on defaults rather than refuse to start; the file is left as is to fix.
+        }
+        return new Settings();
+    }
+
+    public void Save()
+    {
+        Directory.CreateDirectory(Dir);
+        var tmp = FilePath + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+        File.Move(tmp, FilePath, overwrite: true);
+    }
+
+    public int SafeRefreshMinutes => Math.Clamp(RefreshMinutes, 2, 240);
+}

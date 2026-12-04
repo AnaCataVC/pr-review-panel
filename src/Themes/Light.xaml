@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Pastel-Tech light tokens. Surfaces stay opaque; the darkest ink is lavender-graphite, never black. -->
+  <SolidColorBrush x:Key="SurfaceApp" Color="#FDFBFF"/>
+  <SolidColorBrush x:Key="SurfaceCard" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="SurfaceSunken" Color="#F6F3FC"/>
+  <SolidColorBrush x:Key="BorderSubtle" Color="#DAD7E8"/>
+  <SolidColorBrush x:Key="Text1" Color="#3A3550"/>
+  <SolidColorBrush x:Key="Text2" Color="#6A6480"/>
+  <SolidColorBrush x:Key="Text3" Color="#8C86A0"/>
+  <SolidColorBrush x:Key="Accent" Color="#8F6FFF"/>
+  <SolidColorBrush x:Key="LinkInk" Color="#5B3FA8"/>
+  <SolidColorBrush x:Key="Error" Color="#C23B6B"/>
+
+  <!-- Badge tones, flattened onto white so they stay opaque. -->
+  <SolidColorBrush x:Key="PinkBg" Color="#FBE3EC"/><SolidColorBrush x:Key="PinkBorder" Color="#EFA9C4"/><SolidColorBrush x:Key="PinkInk" Color="#9D2B63"/>
+  <SolidColorBrush x:Key="BlueBg" Color="#DEEFFD"/><SolidColorBrush x:Key="BlueBorder" Color="#9AC8ED"/><SolidColorBrush x:Key="BlueInk" Color="#2A5C9A"/>
+  <SolidColorBrush x:Key="LilacBg" Color="#E9E3F7"/><SolidColorBrush x:Key="LilacBorder" Color="#B7A3E8"/><SolidColorBrush x:Key="LilacInk" Color="#5B3FA8"/>
+  <SolidColorBrush x:Key="MintBg" Color="#E2F9EF"/><SolidColorBrush x:Key="MintBorder" Color="#8FE0BE"/><SolidColorBrush x:Key="MintInk" Color="#0F7A5C"/>
+</ResourceDictionary>

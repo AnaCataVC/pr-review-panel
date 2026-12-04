@@ -1,0 +1,41 @@
+# AGENTS.md
+
+Guide for AI agents working in this repository. Product overview and usage: `README.md`.
+
+## Stack
+
+.NET 9 WPF (`net9.0-windows`), with WinForms used only for the tray `NotifyIcon`. No third-party runtime dependencies. `ImplicitUsings` is off because WPF and WinForms both define `Application`, `MessageBox` and others: add explicit usings and qualify `PrReviewPanel.MainWindow` inside `App` (it clashes with `Application.MainWindow`).
+
+## Layout
+
+```text
+src/
+  App.xaml(.cs)          tray, refresh timer, notifications, theme switching
+  MainWindow.xaml(.cs)   the panel; row view models are nested classes
+  Themes/Light.xaml      Pastel-Tech color tokens, light
+  Themes/Dark.xaml       same keys, dark
+  Core/GhClient.cs       one paginated GraphQL search through `gh api graphql`, run with the tracked account's token
+  Core/PrClassifier.cs   pure decision rules (reviewer and author side, to-do ordering)
+  Core/Settings.cs       %APPDATA%\PrReviewPanel\settings.json
+  Core/TrayIconRenderer.cs  tray icon with the pending count
+  Models/                records for PRs and classification results
+tests/PrReviewPanel.Tests/  xUnit tests for PrClassifier
+icon.ico / icon.png      app icon
+```
+
+## Rules to keep
+
+- Read-only against GitHub: only `gh auth token`, `gh api user` and `gh api graphql` queries. Never add mutations.
+- All decision logic stays in `PrClassifier` as pure functions with tests; the UI only renders a `Snapshot`.
+- Colors are `DynamicResource` keys defined in both theme dictionaries. A new color needs a key in `Light.xaml` and `Dark.xaml`; never a hard-coded brush in a view.
+- Values from GitHub are shown as text. Links open only `https://github.com/` URLs.
+
+## Verify
+
+```powershell
+dotnet build src\PrReviewPanel.csproj -c Release
+```
+
+```powershell
+dotnet test tests\PrReviewPanel.Tests
+```

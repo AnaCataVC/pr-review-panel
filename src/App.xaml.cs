@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using PrReviewPanel.Core;
+using PrReviewPanel.Models;
+using Forms = System.Windows.Forms;
+
+namespace PrReviewPanel;
+
+public partial class App : Application
+{
+    private static readonly (string Value, string Label)[] Themes = [("system", "Como Windows"), ("light", "Claro"), ("dark", "Oscuro")];
+
+    private Mutex? _single;
+    private Forms.NotifyIcon? _tray;
+    private PrReviewPanel.MainWindow? _window;
+    private readonly DispatcherTimer _timer = new();
+    private readonly GhClient _gh = new();
+    private HashSet<string>? _lastTodoKeys;
+    private bool _busy;
+    private bool _exiting;
+    private bool? _darkApplied;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _single = new Mutex(true, @"Local\PrReviewPanel.Single", out var first);
+        if (!first)
+        {
+            // Already running in the tray: a second copy would double the polling and the notifications.
+            Shutdown();
+            return;
+        }
+
+        _window = new PrReviewPanel.MainWindow();
+        _window.RefreshRequested += () => _ = RefreshAsync();
+        _window.Closing += (_, args) =>
+        {
+            if (_exiting) return;
+            args.Cancel = true;
+            _window.Hide();
+        };
+        ApplyTheme();
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+
+        _tray = new Forms.NotifyIcon { Visible = true, Text = "PRs: cargando…", Icon = TrayIconRenderer.Render(null, false) };
+        _tray.ContextMenuStrip = BuildMenu();
+        _tray.MouseClick += (_, args) => { if (args.Button == Forms.MouseButtons.Left) ShowWindow(); };
+        _tray.BalloonTipClicked += (_, _) => ShowWindow();
+
+        _timer.Tick += (_, _) => _ = RefreshAsync();
+        ShowWindow();
+        _ = RefreshAsync();
+    }
+
+    private Forms.ContextMenuStrip BuildMenu()
+    {
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Abrir", null, (_, _) => ShowWindow());
+        menu.Items.Add("Actualizar ahora", null, (_, _) => _ = RefreshAsync());
+        var theme = new Forms.ToolStripMenuItem("Tema");
+        foreach (var (value, label) in Themes)
+            theme.DropDownItems.Add(new Forms.ToolStripMenuItem(label, null, (_, _) => SetTheme(value)) { Tag = value });
+        theme.DropDownOpening += (_, _) =>
+        {
+            var current = Settings.Load().Theme;
+            foreach (Forms.ToolStripMenuItem item in theme.DropDownItems)
+                item.Checked = string.Equals((string)item.Tag!, current, StringComparison.OrdinalIgnoreCase);
+        };
+        menu.Items.Add(theme);
+        menu.Items.Add("Configuración…", null, (_, _) => OpenSettings());
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Salir", null, (_, _) => ExitApp());
+        return menu;
+    }
+
+    private void SetTheme(string value)
+    {
+        var s = Settings.Load();
+        s.Theme = value;
+        s.Save();
+        ApplyTheme();
+    }
+
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        // Windows raises General when the app light/dark switch changes.
+        if (e.Category == UserPreferenceCategory.General)
+            Dispatcher.BeginInvoke(ApplyTheme);
+    }
+
+    private void ApplyTheme()
+    {
+        var dark = Settings.Load().Theme.Trim().ToLowerInvariant() switch
+        {
+            "dark" => true,
+            "light" => false,
+            _ => WindowsUsesDarkApps(),
+        };
+        if (_darkApplied == dark || _window is null) return;
+        _darkApplied = dark;
+        Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri(dark ? "Themes/Dark.xaml" : "Themes/Light.xaml", UriKind.Relative) };
+        _window.SetDarkChrome(dark);
+        _window.Rerender();
+    }
+
+    private static bool WindowsUsesDarkApps()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return key?.GetValue("AppsUseLightTheme") is int light && light == 0;
+    }
+
+    private void ShowWindow()
+    {
+        if (_window is null) return;
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    private static void OpenSettings()
+    {
+        var s = Settings.Load();
+        s.Save(); // make sure the file exists before opening it
+        Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Settings.FilePath}\"") { UseShellExecute = false });
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_busy || _window is null || _tray is null) return;
+        _busy = true;
+        _window.SetBusy(true);
+        try
+        {
+            // Re-read every time so hand edits apply without a restart.
+            var settings = Settings.Load();
+            ApplyTheme();
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            if (string.IsNullOrWhiteSpace(settings.Login))
+            {
+                settings.Login = await _gh.GetActiveLoginAsync(cts.Token);
+                settings.Save();
+            }
+            _timer.Interval = TimeSpan.FromMinutes(settings.SafeRefreshMinutes);
+            _timer.Start();
+
+            var prs = await _gh.FetchOpenPrsAsync(settings.Login, settings.Org, cts.Token);
+            var snap = PrClassifier.Classify(prs, settings.Login, DateTimeOffset.Now);
+            _window.Render(snap, settings.Org);
+            UpdateTray(snap);
+        }
+        catch (Exception ex) when (ex is GhException or OperationCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            var msg = ex is OperationCanceledException ? "gh no respondió en 2 minutos." : ex.Message;
+            _window.ShowError(msg);
+            SetTrayIcon(null, true, "PRs: error al actualizar");
+        }
+        finally
+        {
+            _busy = false;
+            _window.SetBusy(false);
+        }
+    }
+
+    private void UpdateTray(Snapshot snap)
+    {
+        var n = snap.Todo.Count;
+        SetTrayIcon(n, false, n == 0 ? "PRs: nada pendiente" : $"PRs: {n} pendiente{(n == 1 ? "" : "s")}");
+
+        var keys = snap.Todo.Select(t => $"{t.Kind}:{t.Pr.Key}").ToHashSet();
+        var fresh = _lastTodoKeys is null
+            ? snap.Todo
+            : snap.Todo.Where(t => !_lastTodoKeys.Contains($"{t.Kind}:{t.Pr.Key}")).ToList();
+        _lastTodoKeys = keys;
+        if (fresh.Count == 0) return;
+
+        var lines = fresh.Take(3).Select(t => $"{PrReviewPanel.MainWindow.KindLabel(t.Kind)}: {t.Pr.Key}");
+        var more = fresh.Count > 3 ? $"\ny {fresh.Count - 3} más" : "";
+        _tray!.ShowBalloonTip(8000, fresh.Count == 1 ? "Un PR te espera" : $"{fresh.Count} PRs te esperan",
+            string.Join("\n", lines) + more, Forms.ToolTipIcon.None);
+    }
+
+    private void SetTrayIcon(int? count, bool error, string text)
+    {
+        var old = _tray!.Icon;
+        _tray.Icon = TrayIconRenderer.Render(count, error);
+        _tray.Text = text.Length > 63 ? text[..63] : text; // NotifyIcon.Text throws past 63 chars
+        old?.Dispose();
+    }
+
+    private void ExitApp()
+    {
+        _exiting = true;
+        _timer.Stop();
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
+        _window?.Close();
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _single?.Dispose();
+        base.OnExit(e);
+    }
+}

@@ -1,0 +1,60 @@
+# PR Review Panel
+
+A small Windows tray app that shows which GitHub pull requests are waiting on you: PRs where you are a reviewer, and your own PRs with comments to answer. It is the desktop version of a weekly "PR Reviews Check" routine. It only reads: it never reviews, comments, approves or merges.
+
+The tray icon shows how many PRs wait on you, and a notification appears when a new one shows up.
+
+## What it shows
+
+- **Te toca**: everything waiting on you, most urgent first.
+  1. *Responder*: your PRs with a change request newer than your last commit, an unresolved thread where someone else has the last word, or a comment after your latest activity.
+  2. *Re-review*: PRs where you requested changes or only commented, and the author has since pushed or replied.
+  3. *Revisar*: PRs where your review was requested and you have not reviewed yet. A comment-only review counts as reviewed.
+- **Como revisora**: every open PR where you are a reviewer, with your verdict and what it asks of you.
+- **Mis PRs**: all your open PRs, with who reviewed and who is still pending.
+
+Drafts, titles starting with `WIP` and hold labels (`wip`, `do not review`, `on hold`, `blocked`) are treated as on hold.
+
+### Known limits
+
+- A hold or abandonment declared only in a comment ("don't review yet", "continues in #123") is not detected, and neither are duplicate PRs. Both need reading prose; mark such PRs as draft or label them.
+- A top-level comment counts as waiting on you unless its author approved afterwards; the app cannot tell a question from a thank-you.
+
+## Requirements
+
+- Windows 10 or 11 with the [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0).
+- [GitHub CLI](https://cli.github.com/) signed in to the account you want to track (`gh auth login`). The app asks `gh` for that account's token, so it works even when another account is active.
+- Optional: the [Outfit](https://fonts.google.com/specimen/Outfit) and [Inter](https://fonts.google.com/specimen/Inter) fonts. Without them the app falls back to Segoe UI Variable.
+
+## Build and run
+
+```powershell
+dotnet build src\PrReviewPanel.csproj -c Release
+```
+
+```powershell
+dotnet publish src\PrReviewPanel.csproj -c Release -o publish
+```
+
+The second command produces a single `publish\PrReviewPanel.exe`.
+
+Tests:
+
+```powershell
+dotnet test tests\PrReviewPanel.Tests
+```
+
+## Settings
+
+`%APPDATA%\PrReviewPanel\settings.json`, opened from the tray menu (*Configuración…*). Changes apply on the next refresh.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Login` | active `gh` account on first run | GitHub account to track |
+| `Org` | empty (all) | Limit the search to one organization |
+| `RefreshMinutes` | `15` | Refresh interval, 2 to 240 |
+| `Theme` | `system` | `system` follows Windows; `light` or `dark` pins one. Also in the tray menu (*Tema*). |
+
+## Design
+
+Colors, type and shapes follow the Pastel-Tech design system, in light and dark. Its soft card shadow is left out on purpose: in WPF it renders each card to a separate bitmap and costs tens of MB at high DPI.

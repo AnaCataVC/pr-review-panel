@@ -74,6 +74,17 @@ public partial class App : Application
                 item.Checked = string.Equals((string)item.Tag!, current, StringComparison.OrdinalIgnoreCase);
         };
         menu.Items.Add(theme);
+        var startup = new Forms.ToolStripMenuItem("Iniciar con Windows");
+        startup.Click += (_, _) =>
+        {
+            var target = !WindowsStartup.IsEnabled();
+            if (!WindowsStartup.SetEnabled(target))
+                _tray?.ShowBalloonTip(5000, "No se pudo cambiar el inicio automático",
+                    "Verifica que ejecutas PrReviewPanel.exe publicado y que Windows permite editar el Registro de inicio.",
+                    Forms.ToolTipIcon.Warning);
+        };
+        menu.Opening += (_, _) => startup.Checked = WindowsStartup.IsEnabled();
+        menu.Items.Add(startup);
         menu.Items.Add("Configuración…", null, (_, _) => OpenSettings());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => ExitApp());

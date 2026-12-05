@@ -1,0 +1,137 @@
+using PrReviewPanel.Core;
+using PrReviewPanel.Models;
+using static PrReviewPanel.Tests.TestFixtures;
+
+namespace PrReviewPanel.Tests;
+
+public class SettingsAndUiHelpersTests
+{
+    [Fact]
+    public void SafeRefreshMinutes_clamps_out_of_range_values()
+    {
+        Assert.Equal(15, new Settings().SafeRefreshMinutes);
+        Assert.Equal(2, new Settings { RefreshMinutes = 0 }.SafeRefreshMinutes);
+        Assert.Equal(2, new Settings { RefreshMinutes = -10 }.SafeRefreshMinutes);
+        Assert.Equal(45, new Settings { RefreshMinutes = 45 }.SafeRefreshMinutes);
+        Assert.Equal(240, new Settings { RefreshMinutes = 999 }.SafeRefreshMinutes);
+    }
+
+    [Fact]
+    public void Ago_formats_minutes_hours_days_and_clamps_sub_minute_or_future_deltas()
+    {
+        var now = At(100);
+        Assert.Equal("hace 1 min", MainWindow.Ago(now.AddMinutes(5), now));
+        Assert.Equal("hace 1 min", MainWindow.Ago(now.AddSeconds(-20), now));
+        Assert.Equal("hace 42 min", MainWindow.Ago(now.AddMinutes(-42), now));
+        Assert.Equal("hace 5 h", MainWindow.Ago(now.AddHours(-5), now));
+        Assert.Equal("hace 3 d", MainWindow.Ago(now.AddDays(-3), now));
+    }
+
+    [Fact]
+    public void KindLabel_and_ReviewStatusLabel_map_all_enum_values()
+    {
+        Assert.Equal("Responder", MainWindow.KindLabel(TodoKind.Respond));
+        Assert.Equal("Re-review", MainWindow.KindLabel(TodoKind.ReReview));
+        Assert.Equal("Revisar", MainWindow.KindLabel(TodoKind.Review));
+
+        Assert.Equal("Aprobado", MainWindow.ReviewStatusLabel(PrReviewStatus.Approved));
+        Assert.Equal("Cambios pedidos", MainWindow.ReviewStatusLabel(PrReviewStatus.ChangesRequested));
+        Assert.Equal("Comentado", MainWindow.ReviewStatusLabel(PrReviewStatus.Commented));
+        Assert.Equal("Draft", MainWindow.ReviewStatusLabel(PrReviewStatus.Draft));
+        Assert.Equal("Pendiente", MainWindow.ReviewStatusLabel(PrReviewStatus.Pending));
+    }
+
+    [Fact]
+    public void AuthorRow_summarizes_latest_human_reviews_and_formats_status_and_pending()
+    {
+        var pr = Pr(
+            number: 9,
+            author: Me,
+            pending: ["alice", "@infra"],
+            reviews:
+            [
+                R(Me, "COMMENTED", 1),
+                R("ci-bot", "COMMENTED", 2, bot: true),
+                R("bob", "APPROVED", 2),
+                R("bob", "COMMENTED", 3), // nit after approval keeps decisive APPROVED
+                R("carol", "CHANGES_REQUESTED", 3),
+                R("dave", "DISMISSED", 4),
+                R("erin", "COMMENTED", 5),
+            ]);
+        var item = new AuthorItem(pr, true, 1, ["1 hilo sin resolver"], PrReviewStatus.ChangesRequested);
+        var row = new MainWindow.AuthorRow(item, Me, At(7));
+
+        Assert.Equal("repo#9", row.Ref);
+        Assert.Equal("https://github.com/org/repo/pull/9", ((MainWindow.IPrRow)row).Url.AbsoluteUri);
+        Assert.Equal("Cambios pedidos", row.ReviewStatus);
+        Assert.Equal("Responder: 1 hilo sin resolver", row.Status);
+        Assert.Equal("alice, @infra", row.Pending);
+        Assert.Equal("bob aprobó · carol pidió cambios · dave (descartada) · erin comentó", row.Reviews);
+
+        var cleanDraft = Pr(author: Me, draft: true);
+        var draftRow = new MainWindow.AuthorRow(new AuthorItem(cleanDraft, false, 0, [], PrReviewStatus.Draft), Me, At(2));
+        Assert.Equal("Draft", draftRow.Status);
+        Assert.Equal("—", draftRow.Pending);
+        Assert.Equal("Sin reviews aún", draftRow.Reviews);
+    }
+
+    [Fact]
+    public void ReviewerRow_maps_verdict_action_and_review_status_labels()
+    {
+        var pr = Pr(number: 12, author: "alice", updatedAt: At(2));
+        var item = new ReviewerItem(pr, Verdict.ChangesRequested, At(1), true, ReviewerAction.ReReview, "Pediste cambios y el autor respondió", PrReviewStatus.ChangesRequested);
+        var row = new MainWindow.ReviewerRow(item, At(5));
+
+        Assert.Equal("repo#12", row.Ref);
+        Assert.Equal("alice", row.Author);
+        Assert.Equal("Cambios pedidos", row.ReviewStatus);
+        Assert.Equal("Pediste cambios", row.Verdict);
+        Assert.Equal("Re-review", row.Action);
+        Assert.Equal("hace 3 h", row.Updated);
+        Assert.Equal("https://github.com/org/repo/pull/12", ((MainWindow.IPrRow)row).Url.AbsoluteUri);
+    }
+
+    [Fact]
+    public void TrayIconRenderer_renders_32x32_icon_for_null_zero_positive_overflow_and_error_states()
+    {
+        (int? Count, bool Error)[] cases = [(null, false), (0, false), (7, false), (150, false), (null, true)];
+        foreach (var (count, error) in cases)
+        {
+            using var icon = TrayIconRenderer.Render(count, error);
+            Assert.Equal(32, icon.Width);
+            Assert.Equal(32, icon.Height);
+        }
+    }
+
+    [Fact]
+    public void WindowsStartup_toggles_registry_value_and_rejects_dotnet_host()
+    {
+        Assert.Null(WindowsStartup.FormatCommand(null));
+        Assert.Null(WindowsStartup.FormatCommand("   "));
+        Assert.Null(WindowsStartup.FormatCommand(@"C:\Program Files\dotnet\dotnet.exe"));
+        Assert.Equal("\"D:\\Apps\\PrReviewPanel.exe\"", WindowsStartup.FormatCommand(@"D:\Apps\PrReviewPanel.exe"));
+        Assert.Equal("\"D:\\Apps\\PrReviewPanel.exe\"", WindowsStartup.FormatCommand(" \"D:\\Apps\\PrReviewPanel.exe\" "));
+
+        var testSubKey = $@"Software\PrReviewPanel_Test_{Guid.NewGuid():N}";
+        try
+        {
+            Assert.False(WindowsStartup.IsEnabled(testSubKey, @"D:\Apps\PrReviewPanel.exe"));
+            Assert.False(WindowsStartup.SetEnabled(true, testSubKey, @"C:\Program Files\dotnet\dotnet.exe"));
+
+            using (var rawKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(testSubKey, writable: true))
+                rawKey!.SetValue(WindowsStartup.ValueName, "   ", Microsoft.Win32.RegistryValueKind.String);
+            Assert.False(WindowsStartup.IsEnabled(testSubKey, @"D:\Apps\PrReviewPanel.exe"));
+
+            Assert.True(WindowsStartup.SetEnabled(true, testSubKey, @"D:\Apps\PrReviewPanel.exe"));
+            Assert.True(WindowsStartup.IsEnabled(testSubKey, @"D:\Apps\PrReviewPanel.exe"));
+            Assert.False(WindowsStartup.IsEnabled(testSubKey, @"E:\Moved\PrReviewPanel.exe"));
+
+            Assert.True(WindowsStartup.SetEnabled(false, testSubKey, @"D:\Apps\PrReviewPanel.exe"));
+            Assert.False(WindowsStartup.IsEnabled(testSubKey, @"D:\Apps\PrReviewPanel.exe"));
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(testSubKey, throwOnMissingSubKey: false);
+        }
+    }
+}

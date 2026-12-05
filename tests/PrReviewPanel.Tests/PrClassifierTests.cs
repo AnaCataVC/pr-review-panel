@@ -1,33 +1,11 @@
 using PrReviewPanel.Core;
 using PrReviewPanel.Models;
+using static PrReviewPanel.Tests.TestFixtures;
 
 namespace PrReviewPanel.Tests;
 
 public class PrClassifierTests
 {
-    private const string Me = "me";
-    private static readonly DateTimeOffset T0 = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
-
-    private static DateTimeOffset At(int hours) => T0.AddHours(hours);
-    private static Actor A(string login, bool bot = false) => new(login, bot);
-
-    private static PullRequest Pr(
-        string author = "other",
-        bool draft = false,
-        string title = "feat: something",
-        string[]? labels = null,
-        string[]? pending = null,
-        Review[]? reviews = null,
-        Comment[]? comments = null,
-        ReviewThread[]? threads = null,
-        DateTimeOffset? lastCommit = null,
-        int number = 1) =>
-        new("repo", number, title, $"https://github.com/org/repo/pull/{number}", A(author), draft, T0, At(1),
-            labels ?? [], pending ?? [], reviews ?? [], comments ?? [], threads ?? [], lastCommit ?? T0, null);
-
-    private static Review R(string who, string state, int h) => new(A(who), state, At(h));
-    private static Comment C(string who, int h, bool bot = false) => new(A(who, bot), At(h));
-
     // ---- reviewer side ----
 
     [Fact]
@@ -185,9 +163,38 @@ public class PrClassifierTests
     [Fact]
     public void Review_decision_review_required_keeps_status_non_approved()
     {
-        var pr = new PullRequest("repo", 10, "feat: x", "https://github.com/org/repo/pull/10", A(Me), false, T0, At(1),
-            [], [], [R("a", "APPROVED", 2)], [], [], T0, null, "REVIEW_REQUIRED");
+        var pr = Pr(number: 10, author: Me, reviews: [R("a", "APPROVED", 2)], reviewDecision: "REVIEW_REQUIRED");
         Assert.Equal(PrReviewStatus.Pending, PrClassifier.ReviewStatusOf(pr));
+    }
+
+    [Fact]
+    public void Review_decision_review_required_with_comment_returns_commented()
+    {
+        var pr = Pr(author: Me, reviews: [R("a", "APPROVED", 2), R("b", "COMMENTED", 3)], reviewDecision: "REVIEW_REQUIRED");
+        Assert.Equal(PrReviewStatus.Commented, PrClassifier.ReviewStatusOf(pr));
+    }
+
+    [Fact]
+    public void Review_decision_overrides_when_reviews_are_empty_or_truncated()
+    {
+        Assert.Equal(PrReviewStatus.Approved, PrClassifier.ReviewStatusOf(Pr(reviewDecision: "APPROVED")));
+        Assert.Equal(PrReviewStatus.ChangesRequested, PrClassifier.ReviewStatusOf(Pr(reviews: [R("a", "APPROVED", 2)], reviewDecision: "CHANGES_REQUESTED")));
+    }
+
+    [Fact]
+    public void Review_status_ignores_bots_and_pr_author_reviews()
+    {
+        var pr = Pr(author: Me, reviews: [R(Me, "COMMENTED", 2), R("ci-bot", "APPROVED", 3, bot: true)]);
+        Assert.Equal(PrReviewStatus.Pending, PrClassifier.ReviewStatusOf(pr));
+    }
+
+    [Fact]
+    public void Review_status_keeps_decisive_verdict_over_later_nit_comment_per_reviewer()
+    {
+        var approvedWithNit = Pr(reviews: [R("rev", "APPROVED", 2), R("rev", "COMMENTED", 3)]);
+        var resolvedChanges = Pr(reviews: [R("rev", "CHANGES_REQUESTED", 2), R("rev", "APPROVED", 3), R("rev", "COMMENTED", 4)]);
+        Assert.Equal(PrReviewStatus.Approved, PrClassifier.ReviewStatusOf(approvedWithNit));
+        Assert.Equal(PrReviewStatus.Approved, PrClassifier.ReviewStatusOf(resolvedChanges));
     }
 
     [Fact]
@@ -204,5 +211,82 @@ public class PrClassifierTests
         var snap = PrClassifier.Classify(prs, Me, At(5));
         Assert.Single(snap.ReadyToMergeList);
         Assert.Equal(1, snap.ReadyToMergeList[0].Pr.Number);
+    }
+
+    [Fact]
+    public void Ready_to_merge_excludes_hold_labels_and_orders_clean_before_pending_then_newest()
+    {
+        var prs = new[]
+        {
+            Pr(number: 1, author: Me, labels: [" On-Hold "], reviews: [R("a", "APPROVED", 2)], updatedAt: At(9)),
+            Pr(number: 2, author: Me, reviews: [R("a", "APPROVED", 2)], threads: [new ReviewThread(false, C("b", 3))], updatedAt: At(8)),
+            Pr(number: 3, author: Me, reviews: [R("a", "APPROVED", 2)], updatedAt: At(4)),
+            Pr(number: 4, author: Me, reviews: [R("a", "APPROVED", 2)], updatedAt: At(6)),
+        };
+        var snap = PrClassifier.Classify(prs, Me, At(10));
+        Assert.Equal([4, 3, 2], snap.ReadyToMergeList.Select(a => a.Pr.Number));
+
+        var legacySnap = new Snapshot(At(10), Me, [], [], [], ReadyToMerge: null);
+        Assert.Empty(legacySnap.ReadyToMergeList);
+    }
+
+    [Fact]
+    public void Hold_overrides_existing_approval_while_preserving_verdict()
+    {
+        var pr = Pr(draft: true, reviews: [R(Me, "APPROVED", 2)], lastCommit: At(3));
+        var item = PrClassifier.ClassifyReviewer(pr, Me);
+        Assert.Equal(ReviewerAction.Hold, item.Action);
+        Assert.Equal(Verdict.Approved, item.Verdict);
+        Assert.Equal(At(2), item.MyLastReviewAt);
+    }
+
+    [Fact]
+    public void Author_top_level_comment_triggers_re_review_while_bot_thread_reply_does_not()
+    {
+        var authorCommented = Pr(author: "alice", reviews: [R(Me, "CHANGES_REQUESTED", 2)], lastCommit: At(1), comments: [C("alice", 3)]);
+        var botReplied = Pr(author: "alice", reviews: [R(Me, "CHANGES_REQUESTED", 2)], lastCommit: At(1),
+            threads: [new ReviewThread(false, C("ci-bot", 3, bot: true))]);
+
+        Assert.Equal(ReviewerAction.ReReview, PrClassifier.ClassifyReviewer(authorCommented, Me).Action);
+        Assert.Equal(ReviewerAction.WaitingOnAuthor, PrClassifier.ClassifyReviewer(botReplied, Me).Action);
+    }
+
+    [Fact]
+    public void Bot_reviews_and_bot_comments_do_not_mark_authored_pr_as_pending()
+    {
+        var pr = Pr(
+            author: Me,
+            lastCommit: At(1),
+            reviews: [R("lint-bot", "CHANGES_REQUESTED", 3, bot: true)],
+            comments: [C("preview-bot", 4, bot: true)]);
+        var item = PrClassifier.ClassifyAuthored(pr, Me);
+        Assert.False(item.PendingMyResponse);
+        Assert.Empty(item.Reasons);
+    }
+
+    [Fact]
+    public void Classification_matches_login_case_insensitively()
+    {
+        var authored = Pr(number: 1, author: "ME", comments: [C("me", 3)], lastCommit: At(1));
+        var reviewing = Pr(number: 2, author: "other", pending: ["Me"], reviews: [R("mE", "APPROVED", 2)]);
+        var snap = PrClassifier.Classify([authored, reviewing], "me", At(5));
+
+        Assert.Single(snap.Author);
+        Assert.False(snap.Author[0].PendingMyResponse);
+        Assert.Single(snap.Reviewer);
+        Assert.Equal(Verdict.Approved, snap.Reviewer[0].Verdict);
+    }
+
+    [Fact]
+    public void Todo_orders_items_of_same_kind_oldest_first_using_review_requested_at()
+    {
+        var prs = new[]
+        {
+            Pr(number: 1, pending: [Me], reviewRequestedAt: At(4)),
+            Pr(number: 2, pending: [Me], reviewRequestedAt: At(1)),
+            Pr(number: 3, pending: [Me], reviewRequestedAt: null), // falls back to CreatedAt (T0)
+        };
+        var snap = PrClassifier.Classify(prs, Me, At(6));
+        Assert.Equal([3, 2, 1], snap.Todo.Select(t => t.Pr.Number));
     }
 }

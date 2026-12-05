@@ -32,7 +32,7 @@ Drafts, titles starting with `WIP` and hold labels (`wip`, `do not review`, `on 
 ## Build and run
 
 ```powershell
-dotnet build src\PrReviewPanel.csproj -c Release
+dotnet build PrReviewPanel.slnx -c Release
 ```
 
 ```powershell
@@ -41,15 +41,18 @@ dotnet publish src\PrReviewPanel.csproj -c Release -o publish
 
 The second command produces a single `publish\PrReviewPanel.exe`.
 
-Tests:
+Tests and local pre-push hook:
 
 ```powershell
-dotnet test tests\PrReviewPanel.Tests
+dotnet test PrReviewPanel.slnx
+git config core.hooksPath .githooks
 ```
+
+CI/CD workflows, git hooks, and runtime automations are documented in [docs/automations.md](docs/automations.md).
 
 ## Settings
 
-`%APPDATA%\PrReviewPanel\settings.json`, opened from the tray menu (*Configuración…*). Changes apply on the next refresh.
+`%APPDATA%\PrReviewPanel\settings.json`, opened from the tray menu (*Configuración…*). Changes apply on the next refresh. The tray menu also includes *Iniciar con Windows* to toggle automatic launch at Windows sign-in (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
 
 | Key | Default | Meaning |
 |---|---|---|

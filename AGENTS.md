@@ -9,6 +9,10 @@ Guide for AI agents working in this repository. Product overview and usage: `REA
 ## Layout
 
 ```text
+PrReviewPanel.slnx      root solution (app + unit tests)
+.github/workflows/      decoupled ci.yml (push/PR) and release.yml (v* tags)
+.githooks/pre-push      local path-privacy and unit-test gate
+docs/automations.md     inventory and guide for repository and runtime automations
 src/
   App.xaml(.cs)          tray, refresh timer, notifications, theme switching
   MainWindow.xaml(.cs)   the panel; row view models are nested classes
@@ -18,8 +22,9 @@ src/
   Core/PrClassifier.cs   pure decision rules (reviewer and author side, to-do ordering)
   Core/Settings.cs       %APPDATA%\PrReviewPanel\settings.json
   Core/TrayIconRenderer.cs  tray icon with the pending count
+  Core/WindowsStartup.cs per-user HKCU Run registry toggle ("Iniciar con Windows")
   Models/                records for PRs and classification results
-tests/PrReviewPanel.Tests/  xUnit tests for PrClassifier
+tests/PrReviewPanel.Tests/  xUnit tests for classifier, GraphQL parser, theme parity, and helpers
 icon.ico / icon.png      app icon
 ```
 
@@ -33,9 +38,9 @@ icon.ico / icon.png      app icon
 ## Verify
 
 ```powershell
-dotnet build src\PrReviewPanel.csproj -c Release
+dotnet build PrReviewPanel.slnx -c Release -warnaserror
 ```
 
 ```powershell
-dotnet test tests\PrReviewPanel.Tests
+dotnet test PrReviewPanel.slnx
 ```

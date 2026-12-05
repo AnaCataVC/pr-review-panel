@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Verify unit tests
+        run: dotnet test PrReviewPanel.slnx -c Release --nologo --verbosity minimal
+
+      - name: Publish single-file executable
+        shell: pwsh
+        run: |
+          $raw = "${env:GITHUB_REF_NAME}".TrimStart('v', 'V')
+          $numeric = ($raw -split '[-+]')[0]
+          dotnet publish src/PrReviewPanel.csproj -c Release -warnaserror -p:Version=$raw -p:AssemblyVersion=$numeric -p:FileVersion=$numeric -o publish --nologo
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $flags = @('--generate-notes', '--verify-tag')
+          if ("${env:GITHUB_REF_NAME}" -match '-') { $flags += '--prerelease' }
+          gh release create "${env:GITHUB_REF_NAME}" publish/PrReviewPanel.exe @flags

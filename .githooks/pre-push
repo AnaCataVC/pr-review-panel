@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+set -eu
+
+# Prevent accidental commits containing hardcoded local Windows user paths.
+if git grep -I -i -E 'C:[/\\]Users[/\\]' -- ':!.githooks/pre-push' >/dev/null 2>&1; then
+  echo "Error: tracked files contain a hardcoded Windows user path." >&2
+  git grep -n -I -i -E 'C:[/\\]Users[/\\]' -- ':!.githooks/pre-push' >&2
+  exit 1
+fi
+
+dotnet test PrReviewPanel.slnx -c Release --nologo --verbosity quiet

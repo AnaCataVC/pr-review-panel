@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore PrReviewPanel.slnx
+
+      - name: Build Release (warnings as errors)
+        run: dotnet build PrReviewPanel.slnx -c Release --no-restore -warnaserror
+
+      - name: Run unit tests
+        run: dotnet test PrReviewPanel.slnx -c Release --no-build --nologo --verbosity minimal

@@ -120,15 +120,18 @@ public sealed class GhClient
         foreach (var raw in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
             var line = raw.Trim();
-            const string marker = "Logged in to github.com account ";
-            var idx = line.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-            if (idx >= 0)
+            if (line.Contains("Logged in to ", StringComparison.OrdinalIgnoreCase))
             {
                 Flush();
-                var rest = line[(idx + marker.Length)..].Trim();
-                var end = rest.IndexOfAny([' ', '(']);
-                var login = (end >= 0 ? rest[..end] : rest).Trim();
-                if (login.Length > 0) currentLogin = login;
+                const string marker = "Logged in to github.com account ";
+                var idx = line.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0)
+                {
+                    var rest = line[(idx + marker.Length)..].Trim();
+                    var end = rest.IndexOfAny([' ', '(']);
+                    var login = (end >= 0 ? rest[..end] : rest).Trim();
+                    if (login.Length > 0) currentLogin = login;
+                }
                 continue;
             }
             if (currentLogin is not null && line.Contains("Active account:", StringComparison.OrdinalIgnoreCase))

@@ -215,11 +215,11 @@ public class GhClientParseTests
               ✓ Logged in to github.com account AnaCataVC (keyring)
               - Active account: false
 
-              ✓ Logged in to github.com account catavillalobosc (oauth_token)
-              - Active account: false
-
               ✓ Logged in to ghe.example.com account corp_user (keyring)
               - Active account: true
+
+              ✓ Logged in to github.com account catavillalobosc (oauth_token)
+              - Active account: false
             """;
 
         var accounts = GhClient.ParseAuthStatus(sample);

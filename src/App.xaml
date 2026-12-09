@@ -329,7 +329,7 @@
                   <TextBox x:Name="PART_EditableTextBox" Visibility="Hidden" Background="Transparent" BorderThickness="0"
                            Foreground="{DynamicResource Text1}" CaretBrush="{DynamicResource Accent}"
                            Margin="{TemplateBinding Padding}" VerticalAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}"/>
-                  <ToggleButton Grid.Column="0" Grid.ColumnSpan="2" Background="Transparent" BorderThickness="0"
+                  <ToggleButton x:Name="DropDownToggle" Grid.Column="0" Grid.ColumnSpan="2" Background="Transparent" BorderThickness="0"
                                 Focusable="False" ClickMode="Press"
                                 IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                     <ToggleButton.Template>
@@ -355,6 +355,8 @@
               <Trigger Property="IsEditable" Value="True">
                 <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
                 <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden"/>
+                <Setter TargetName="DropDownToggle" Property="Grid.Column" Value="1"/>
+                <Setter TargetName="DropDownToggle" Property="Grid.ColumnSpan" Value="1"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocusWithin" Value="True">
                 <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Accent}"/>

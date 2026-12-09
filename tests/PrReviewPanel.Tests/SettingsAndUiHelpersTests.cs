@@ -134,4 +134,15 @@ public class SettingsAndUiHelpersTests
             Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(testSubKey, throwOnMissingSubKey: false);
         }
     }
+
+    [Fact]
+    public void MatchesFilter_matches_case_insensitively_across_fields_and_ignores_blank_queries()
+    {
+        Assert.True(MainWindow.MatchesFilter(null, "repo#1", "Fix login"));
+        Assert.True(MainWindow.MatchesFilter("   ", "repo#1", "Fix login"));
+        Assert.True(MainWindow.MatchesFilter("LOGIN", "repo#1", "Fix login", "alice"));
+        Assert.True(MainWindow.MatchesFilter("alice", "repo#1", "Fix login", "alice"));
+        Assert.False(MainWindow.MatchesFilter("missing", "repo#1", "Fix login", "alice"));
+        Assert.False(MainWindow.MatchesFilter("missing", null, ""));
+    }
 }

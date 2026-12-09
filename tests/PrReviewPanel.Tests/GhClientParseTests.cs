@@ -202,4 +202,36 @@ public class GhClientParseTests
         Assert.Empty(pr.Comments);
         Assert.Empty(pr.Threads);
     }
+
+    [Fact]
+    public void ParseAuthStatus_extracts_accounts_active_flag_and_deduplicates()
+    {
+        const string sample = """
+            github.com
+              ✓ Logged in to github.com account CataVillalobosC (keyring)
+              - Active account: true
+              - Git operations protocol: https
+
+              ✓ Logged in to github.com account AnaCataVC (keyring)
+              - Active account: false
+
+              ✓ Logged in to github.com account catavillalobosc (oauth_token)
+              - Active account: false
+
+              ✓ Logged in to ghe.example.com account corp_user (keyring)
+              - Active account: true
+            """;
+
+        var accounts = GhClient.ParseAuthStatus(sample);
+
+        Assert.Equal(2, accounts.Count);
+        Assert.Equal(new GhAccount("CataVillalobosC", true), accounts[0]);
+        Assert.Equal(new GhAccount("AnaCataVC", false), accounts[1]);
+    }
+
+    [Fact]
+    public void ParseAuthStatus_returns_empty_when_not_logged_in()
+    {
+        Assert.Empty(GhClient.ParseAuthStatus("You are not logged into any GitHub hosts."));
+    }
 }

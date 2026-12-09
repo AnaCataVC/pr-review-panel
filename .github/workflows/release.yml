@@ -49,12 +49,27 @@ jobs:
           & $iscc "/DAppVersion=$raw" installer/PrReviewPanel.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
-          $raw = "${env:GITHUB_REF_NAME}".TrimStart('v', 'V')
-          $flags = @('--generate-notes', '--verify-tag')
-          if ("${env:GITHUB_REF_NAME}" -match '-') { $flags += '--prerelease' }
-          gh release create "${env:GITHUB_REF_NAME}" "dist/PrReviewPanel-Setup-$raw.exe" @flags
+          $tag = "${env:GITHUB_REF_NAME}"
+          $raw = $tag.TrimStart('v', 'V')
+          $asset = "dist/PrReviewPanel-Setup-$raw.exe"
+          $notesFile = "docs/releases/$tag.md"
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $asset --clobber
+            exit $LASTEXITCODE
+          }
+
+          $flags = @('--title', "Release $tag", '--verify-tag')
+          if (Test-Path $notesFile) {
+            $flags += @('--notes-file', $notesFile)
+          } else {
+            $flags += '--generate-notes'
+          }
+          if ($tag -match '-') { $flags += '--prerelease' }
+          gh release create $tag $asset @flags

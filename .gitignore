@@ -3,5 +3,5 @@ obj/
 *.user
 .vs/
 publish/
-releases/
+/releases/
 dist/

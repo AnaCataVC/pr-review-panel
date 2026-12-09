@@ -34,6 +34,7 @@ icon.ico / icon.png      app icon
 - All decision logic stays in `PrClassifier` as pure functions with tests; the UI only renders a `Snapshot`.
 - Colors are `DynamicResource` keys defined in both theme dictionaries. A new color needs a key in `Light.xaml` and `Dark.xaml`; never a hard-coded brush in a view.
 - Values from GitHub are shown as text. Links open only `https://github.com/` URLs.
+- Release notes: write bilingual notes in English and Spanish (`[English](#english) | [Español](#español)`, no flags or emojis) in `docs/releases/<tag>.md` before pushing a `v*` tag; `release.yml` picks up that file automatically.
 
 ## Verify
 

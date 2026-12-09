@@ -18,6 +18,9 @@ public sealed class Settings
     /// <summary>"system" follows the Windows app theme; "light" or "dark" pin one.</summary>
     public string Theme { get; set; } = "system";
 
+    /// <summary>One-time flag so the tray-minimize hint is only shown on the first close.</summary>
+    public bool TrayMinimizeHintShown { get; set; }
+
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PrReviewPanel");
 
     public static string FilePath => Path.Combine(Dir, "settings.json");

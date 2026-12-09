@@ -20,10 +20,12 @@ public partial class App : Application
     private Mutex? _single;
     private Forms.NotifyIcon? _tray;
     private PrReviewPanel.MainWindow? _window;
+    private SettingsWindow? _settingsDialog;
     private readonly DispatcherTimer _timer = new();
     private readonly GhClient _gh = new();
     private HashSet<string>? _lastTodoKeys;
     private bool _busy;
+    private bool _refreshPending;
     private bool _exiting;
     private bool? _darkApplied;
 
@@ -40,11 +42,21 @@ public partial class App : Application
 
         _window = new PrReviewPanel.MainWindow();
         _window.RefreshRequested += () => _ = RefreshAsync();
+        _window.SettingsRequested += OpenSettingsDialog;
         _window.Closing += (_, args) =>
         {
             if (_exiting) return;
             args.Cancel = true;
             _window.Hide();
+            var settings = Settings.Load();
+            if (!settings.TrayMinimizeHintShown)
+            {
+                settings.TrayMinimizeHintShown = true;
+                settings.Save();
+                _tray?.ShowBalloonTip(5000, "PRs pendientes",
+                    "La app sigue ejecutándose en la bandeja del sistema.",
+                    Forms.ToolTipIcon.Info);
+            }
         };
         ApplyTheme();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
@@ -85,7 +97,7 @@ public partial class App : Application
         };
         menu.Opening += (_, _) => startup.Checked = WindowsStartup.IsEnabled();
         menu.Items.Add(startup);
-        menu.Items.Add("Configuración…", null, (_, _) => OpenSettings());
+        menu.Items.Add("Configuración…", null, (_, _) => OpenSettingsDialog());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Salir", null, (_, _) => ExitApp());
         return menu;
@@ -135,17 +147,40 @@ public partial class App : Application
         _window.Activate();
     }
 
-    private static void OpenSettings()
+    private void OpenSettingsDialog()
     {
-        var s = Settings.Load();
-        s.Save(); // make sure the file exists before opening it
-        Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Settings.FilePath}\"") { UseShellExecute = false });
+        ShowWindow();
+        if (_settingsDialog is not null)
+        {
+            _settingsDialog.Activate();
+            return;
+        }
+        var dialog = new SettingsWindow(_gh, Settings.Load(), _darkApplied == true) { Owner = _window };
+        _settingsDialog = dialog;
+        try
+        {
+            if (dialog.ShowDialog() == true)
+            {
+                ApplyTheme();
+                _ = RefreshAsync(queueIfBusy: true);
+            }
+        }
+        finally
+        {
+            _settingsDialog = null;
+        }
     }
 
-    private async Task RefreshAsync()
+    private async Task RefreshAsync(bool queueIfBusy = false)
     {
-        if (_busy || _window is null || _tray is null) return;
+        if (_window is null || _tray is null) return;
+        if (_busy)
+        {
+            if (queueIfBusy) _refreshPending = true;
+            return;
+        }
         _busy = true;
+        _refreshPending = false;
         _window.SetBusy(true);
         try
         {
@@ -177,6 +212,11 @@ public partial class App : Application
         {
             _busy = false;
             _window.SetBusy(false);
+            if (_refreshPending && !_exiting)
+            {
+                _refreshPending = false;
+                _ = RefreshAsync();
+            }
         }
     }
 

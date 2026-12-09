@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Navigation;
 using PrReviewPanel.Models;
@@ -14,8 +15,13 @@ public partial class MainWindow : Window
     private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CL");
 
     public event Action? RefreshRequested;
+    public event Action? SettingsRequested;
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
+    }
 
     public static string KindLabel(TodoKind k) => k switch
     {
@@ -37,11 +43,10 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(login))
         {
-            AccountBadge.Visibility = Visibility.Collapsed;
+            AccountButton.Content = "Configurar cuenta";
             return;
         }
-        AccountText.Text = string.IsNullOrWhiteSpace(org) ? $"@{login}" : $"@{login} · {org}";
-        AccountBadge.Visibility = Visibility.Visible;
+        AccountButton.Content = string.IsNullOrWhiteSpace(org) ? $"@{login}" : $"@{login} · {org}";
     }
 
     public void SetBusy(bool busy)
@@ -52,13 +57,21 @@ public partial class MainWindow : Window
 
     public void ShowError(string message)
     {
-        Headline.Text = "No se pudo actualizar";
-        Status.Text = message + " Lo que ves abajo es de la última carga correcta.";
-        Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Error");
+        ErrorBannerText.Text = _last is null
+            ? message
+            : message + " Lo que ves abajo es de la última carga correcta.";
+        ErrorBanner.Visibility = Visibility.Visible;
+        if (_last is null)
+        {
+            Headline.Text = "No se pudo actualizar";
+            Status.Text = message;
+            Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "Error");
+        }
     }
 
     private Snapshot? _last;
     private string _lastOrg = "";
+    private TodoKind? _kindFilter;
 
     /// <summary>Rebuilds the rows from the last snapshot; row badge brushes are resolved when a row is built.</summary>
     public void Rerender()
@@ -70,10 +83,12 @@ public partial class MainWindow : Window
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     /// <summary>Dark or light Windows title bar, so the chrome matches the theme.</summary>
-    public void SetDarkChrome(bool dark)
+    public void SetDarkChrome(bool dark) => SetDarkChrome(this, dark);
+
+    internal static void SetDarkChrome(Window window, bool dark)
     {
         const int DwmwaUseImmersiveDarkMode = 20;
-        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
         var on = dark ? 1 : 0;
         DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref on, sizeof(int));
     }
@@ -82,6 +97,7 @@ public partial class MainWindow : Window
     {
         _last = s;
         _lastOrg = org;
+        ErrorBanner.Visibility = Visibility.Collapsed;
         SetAccount(s.Login, org);
         var now = s.FetchedAt;
         int respond = s.Todo.Count(t => t.Kind == TodoKind.Respond);
@@ -110,14 +126,124 @@ public partial class MainWindow : Window
         AuthorTab.Header = $"Mis PRs ({s.Author.Count})";
         ReadyToMergeTab.Header = $"Listos para mergear ({s.ReadyToMergeList.Count})";
 
-        TodoList.ItemsSource = s.Todo.Select(t => new TodoRow(t, now, this)).ToList();
-        TodoEmpty.Visibility = s.Todo.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ReviewerGrid.ItemsSource = s.Reviewer.Select(r => new ReviewerRow(r, now)).ToList();
-        AuthorGrid.ItemsSource = s.Author.Select(a => new AuthorRow(a, s.Login, now)).ToList();
-        ReadyToMergeGrid.ItemsSource = s.ReadyToMergeList.Select(a => new AuthorRow(a, s.Login, now)).ToList();
+        ApplyFilters();
+    }
+
+    internal static bool MatchesFilter(string? query, params string?[] fields)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return true;
+        var q = query.Trim();
+        foreach (var f in fields)
+        {
+            if (!string.IsNullOrEmpty(f) && f.Contains(q, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private void ApplyFilters()
+    {
+        var query = SearchBox.Text;
+        ClearSearchButton.Visibility = string.IsNullOrWhiteSpace(query) ? Visibility.Collapsed : Visibility.Visible;
+        if (_kindFilter is { } kind)
+        {
+            KindFilterChip.Content = $"Filtro: {KindLabel(kind)} ✕";
+            KindFilterChip.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            KindFilterChip.Visibility = Visibility.Collapsed;
+        }
+
+        if (_last is null) return;
+        var s = _last;
+        var now = s.FetchedAt;
+
+        var todoFiltered = s.Todo
+            .Where(t => (_kindFilter is null || t.Kind == _kindFilter)
+                && MatchesFilter(query, t.Pr.Key, t.Pr.Title, t.Pr.Author.Login, t.Reason))
+            .Select(t => new TodoRow(t, now, this))
+            .ToList();
+        TodoList.ItemsSource = todoFiltered;
+
+        if (todoFiltered.Count == 0)
+        {
+            TodoEmpty.Visibility = Visibility.Visible;
+            var hasFilter = !string.IsNullOrWhiteSpace(query) || _kindFilter is not null;
+            TodoEmptyBadge.Text = hasFilter ? "Sin coincidencias" : "Al día";
+            TodoEmptyText.Text = hasFilter
+                ? "Ningún PR coincide con el filtro actual."
+                : "Ningún PR espera review ni respuesta tuya.";
+        }
+        else
+        {
+            TodoEmpty.Visibility = Visibility.Collapsed;
+        }
+
+        ReviewerGrid.ItemsSource = s.Reviewer
+            .Where(r => MatchesFilter(query, r.Pr.Key, r.Pr.Title, r.Pr.Author.Login, r.Reason))
+            .Select(r => new ReviewerRow(r, now))
+            .ToList();
+
+        AuthorGrid.ItemsSource = s.Author
+            .Where(a => MatchesFilter(query, a.Pr.Key, a.Pr.Title, s.Login, string.Join(" ", a.Reasons)))
+            .Select(a => new AuthorRow(a, s.Login, now))
+            .ToList();
+
+        ReadyToMergeGrid.ItemsSource = s.ReadyToMergeList
+            .Where(a => MatchesFilter(query, a.Pr.Key, a.Pr.Title, s.Login))
+            .Select(a => new AuthorRow(a, s.Login, now))
+            .ToList();
+    }
+
+    private void ToggleKindFilter(TodoKind kind)
+    {
+        _kindFilter = _kindFilter == kind ? null : kind;
+        MainTabs.SelectedItem = TodoTab;
+        ApplyFilters();
+    }
+
+    private void CardRespond_Click(object sender, RoutedEventArgs e) => ToggleKindFilter(TodoKind.Respond);
+    private void CardReReview_Click(object sender, RoutedEventArgs e) => ToggleKindFilter(TodoKind.ReReview);
+    private void CardReview_Click(object sender, RoutedEventArgs e) => ToggleKindFilter(TodoKind.Review);
+
+    private void CardWaiting_Click(object sender, RoutedEventArgs e)
+    {
+        _kindFilter = null;
+        MainTabs.SelectedItem = ReviewerTab;
+        ApplyFilters();
+    }
+
+    private void SearchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => ApplyFilters();
+
+    private void ClearSearch_Click(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Text = "";
+        SearchBox.Focus();
+    }
+
+    private void ClearKindFilter_Click(object sender, RoutedEventArgs e)
+    {
+        _kindFilter = null;
+        ApplyFilters();
+    }
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F5 || (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.Control))
+        {
+            RefreshRequested?.Invoke();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            SettingsRequested?.Invoke();
+            e.Handled = true;
+        }
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
+    private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
     private void Link_RequestNavigate(object sender, RequestNavigateEventArgs e)
     {

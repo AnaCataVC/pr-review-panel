@@ -8,6 +8,30 @@
       <Setter Property="Padding" Value="20,16"/>
       <Setter Property="Margin" Value="0,0,12,0"/>
     </Style>
+    <Style x:Key="CounterButton" TargetType="Button">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,0,12,0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="card" Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="20" Padding="20,16" TextElement.Foreground="{DynamicResource Text1}">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="card" Property="Background" Value="{DynamicResource SurfaceSunken}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="CounterNumber" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="{StaticResource FontDisplay}"/>
       <Setter Property="FontSize" Value="34"/>
@@ -34,6 +58,8 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
 
@@ -47,15 +73,27 @@
         <TextBlock x:Name="Status" Margin="0,6,0,0" Foreground="{DynamicResource Text2}" FontSize="13" TextWrapping="Wrap"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-        <Border x:Name="AccountBadge" Style="{StaticResource Pill}" Background="{DynamicResource SurfaceSunken}" BorderBrush="{DynamicResource BorderSubtle}" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed">
-          <TextBlock x:Name="AccountText" Foreground="{DynamicResource Text1}" FontSize="12" FontWeight="SemiBold"/>
-        </Border>
-        <Button x:Name="RefreshButton" Style="{StaticResource PrimaryButton}" Content="Actualizar" Click="Refresh_Click"/>
+        <Button x:Name="AccountButton" Style="{StaticResource SubtleChipButton}" Content="Configurar cuenta" ToolTip="Configurar cuenta y preferencias (Ctrl+,)" VerticalAlignment="Center" Margin="0,0,12,0" Click="Settings_Click"/>
+        <Button x:Name="RefreshButton" Style="{StaticResource PrimaryButton}" Content="Actualizar" ToolTip="Actualizar PRs (F5)" Click="Refresh_Click"/>
       </StackPanel>
     </Grid>
 
-    <UniformGrid Grid.Row="1" Rows="1" Margin="0,0,-12,24">
-      <Border Style="{StaticResource Counter}">
+    <Border x:Name="ErrorBanner" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource PinkBg}" BorderBrush="{DynamicResource PinkBorder}" BorderThickness="1" CornerRadius="14" Padding="16,12" Margin="0,0,0,16">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="8"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="ErrorBannerText" Foreground="{DynamicResource PinkInk}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Reintentar" Padding="14,6" MinHeight="32" Click="Refresh_Click"/>
+        <Button Grid.Column="3" Style="{StaticResource SecondaryButton}" Content="Configurar cuenta" Padding="14,6" MinHeight="32" Click="Settings_Click"/>
+      </Grid>
+    </Border>
+
+    <UniformGrid Grid.Row="2" Rows="1" Margin="0,0,-12,18">
+      <Button Style="{StaticResource CounterButton}" ToolTip="Ver PRs por responder" Click="CardRespond_Click">
         <StackPanel>
           <Border Style="{StaticResource Pill}" Background="{DynamicResource PinkBg}" BorderBrush="{DynamicResource PinkBorder}">
             <TextBlock Text="Responder" Foreground="{DynamicResource PinkInk}" FontSize="12" FontWeight="SemiBold"/>
@@ -63,8 +101,8 @@
           <TextBlock x:Name="CountRespond" Text="–" Style="{StaticResource CounterNumber}" Foreground="{DynamicResource PinkInk}" Margin="0,10,0,0"/>
           <TextBlock Text="Tus PRs con comentarios" Foreground="{DynamicResource Text2}" FontSize="13"/>
         </StackPanel>
-      </Border>
-      <Border Style="{StaticResource Counter}">
+      </Button>
+      <Button Style="{StaticResource CounterButton}" ToolTip="Ver PRs para re-review" Click="CardReReview_Click">
         <StackPanel>
           <Border Style="{StaticResource Pill}" Background="{DynamicResource BlueBg}" BorderBrush="{DynamicResource BlueBorder}">
             <TextBlock Text="Re-review" Foreground="{DynamicResource BlueInk}" FontSize="12" FontWeight="SemiBold"/>
@@ -72,8 +110,8 @@
           <TextBlock x:Name="CountReReview" Text="–" Style="{StaticResource CounterNumber}" Foreground="{DynamicResource BlueInk}" Margin="0,10,0,0"/>
           <TextBlock Text="El autor respondió" Foreground="{DynamicResource Text2}" FontSize="13"/>
         </StackPanel>
-      </Border>
-      <Border Style="{StaticResource Counter}">
+      </Button>
+      <Button Style="{StaticResource CounterButton}" ToolTip="Ver PRs pendientes de review" Click="CardReview_Click">
         <StackPanel>
           <Border Style="{StaticResource Pill}" Background="{DynamicResource LilacBg}" BorderBrush="{DynamicResource LilacBorder}">
             <TextBlock Text="Revisar" Foreground="{DynamicResource LilacInk}" FontSize="12" FontWeight="SemiBold"/>
@@ -81,8 +119,8 @@
           <TextBlock x:Name="CountReview" Text="–" Style="{StaticResource CounterNumber}" Foreground="{DynamicResource LilacInk}" Margin="0,10,0,0"/>
           <TextBlock Text="Te pidieron review" Foreground="{DynamicResource Text2}" FontSize="13"/>
         </StackPanel>
-      </Border>
-      <Border Style="{StaticResource Counter}">
+      </Button>
+      <Button Style="{StaticResource CounterButton}" ToolTip="Ver PRs esperando al autor" Click="CardWaiting_Click">
         <StackPanel>
           <Border Style="{StaticResource Pill}" Background="{DynamicResource SurfaceSunken}" BorderBrush="{DynamicResource BorderSubtle}">
             <TextBlock Text="En espera" Foreground="{DynamicResource Text2}" FontSize="12" FontWeight="SemiBold"/>
@@ -90,10 +128,35 @@
           <TextBlock x:Name="CountWaiting" Text="–" Style="{StaticResource CounterNumber}" Foreground="{DynamicResource Text2}" Margin="0,10,0,0"/>
           <TextBlock Text="Le toca al autor" Foreground="{DynamicResource Text2}" FontSize="13"/>
         </StackPanel>
-      </Border>
+      </Button>
     </UniformGrid>
 
-    <TabControl Grid.Row="2">
+    <Grid Grid.Row="3" Margin="0,0,0,12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <Grid Grid.Column="0">
+        <TextBox x:Name="SearchBox" Style="{StaticResource InputBox}" TextChanged="SearchBox_TextChanged"/>
+        <TextBlock Text="Filtrar por título, repo o autor…" Foreground="{DynamicResource Text3}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,0,0">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Visibility" Value="Collapsed"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Text.Length, ElementName=SearchBox}" Value="0">
+                  <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+      <Button x:Name="KindFilterChip" Grid.Column="1" Style="{StaticResource SubtleChipButton}" Visibility="Collapsed" Margin="10,0,0,0" Click="ClearKindFilter_Click"/>
+      <Button x:Name="ClearSearchButton" Grid.Column="2" Style="{StaticResource SubtleChipButton}" Content="Limpiar" Visibility="Collapsed" Margin="10,0,0,0" Click="ClearSearch_Click"/>
+    </Grid>
+
+    <TabControl x:Name="MainTabs" Grid.Row="4">
       <TabItem x:Name="TodoTab" Header="Te toca">
         <Border Style="{StaticResource Card}" Padding="8">
           <Grid>
@@ -131,9 +194,9 @@
             </ScrollViewer>
             <StackPanel x:Name="TodoEmpty" Visibility="Collapsed" Margin="16,20">
               <Border Style="{StaticResource Pill}" Background="{DynamicResource MintBg}" BorderBrush="{DynamicResource MintBorder}">
-                <TextBlock Text="Al día" Foreground="{DynamicResource MintInk}" FontSize="12" FontWeight="SemiBold"/>
+                <TextBlock x:Name="TodoEmptyBadge" Text="Al día" Foreground="{DynamicResource MintInk}" FontSize="12" FontWeight="SemiBold"/>
               </Border>
-              <TextBlock Text="Ningún PR espera review ni respuesta tuya." Foreground="{DynamicResource Text2}" Margin="0,10,0,0"/>
+              <TextBlock x:Name="TodoEmptyText" Text="Ningún PR espera review ni respuesta tuya." Foreground="{DynamicResource Text2}" Margin="0,10,0,0"/>
             </StackPanel>
           </Grid>
         </Border>

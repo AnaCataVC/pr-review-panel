@@ -9,6 +9,8 @@ using PrReviewPanel.Models;
 
 namespace PrReviewPanel.Core;
 
+public sealed record GhAccount(string Login, bool IsActive);
+
 public sealed class GhException(string message) : Exception(message);
 
 /// <summary>
@@ -74,6 +76,69 @@ public sealed class GhClient
     /// <summary>Login of gh's active account; only used to seed the settings on first run.</summary>
     public async Task<string> GetActiveLoginAsync(CancellationToken ct) =>
         (await RunGhAsync(["api", "user", "--jq", ".login"], null, ct)).Trim();
+
+    /// <summary>Lists GitHub accounts authenticated in gh CLI by parsing `gh auth status`.</summary>
+    public async Task<IReadOnlyList<GhAccount>> GetAuthenticatedAccountsAsync(CancellationToken ct)
+    {
+        var (code, stdout, stderr) = await RunGhRawAsync(["auth", "status"], null, ct);
+        var accounts = ParseAuthStatus(stdout + "\n" + stderr);
+        if (code != 0 && accounts.Count == 0)
+        {
+            var combined = (stderr + "\n" + stdout).Trim();
+            if (combined.Contains("not logged into", StringComparison.OrdinalIgnoreCase))
+                return [];
+            throw new GhException(string.IsNullOrWhiteSpace(combined)
+                ? $"gh auth status terminó con código {code}."
+                : combined);
+        }
+        return accounts;
+    }
+
+    /// <summary>Verifies that gh CLI currently holds a non-empty token for the given account.</summary>
+    public async Task<bool> HasValidTokenAsync(string login, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(login)) return false;
+        var (code, stdout, _) = await RunGhRawAsync(["auth", "token", "--user", login.Trim()], null, ct);
+        return code == 0 && !string.IsNullOrWhiteSpace(stdout);
+    }
+
+    internal static IReadOnlyList<GhAccount> ParseAuthStatus(string output)
+    {
+        var result = new List<GhAccount>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? currentLogin = null;
+        var currentActive = false;
+
+        void Flush()
+        {
+            if (currentLogin is not null && seen.Add(currentLogin))
+                result.Add(new GhAccount(currentLogin, currentActive));
+            currentLogin = null;
+            currentActive = false;
+        }
+
+        foreach (var raw in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = raw.Trim();
+            const string marker = "Logged in to github.com account ";
+            var idx = line.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (idx >= 0)
+            {
+                Flush();
+                var rest = line[(idx + marker.Length)..].Trim();
+                var end = rest.IndexOfAny([' ', '(']);
+                var login = (end >= 0 ? rest[..end] : rest).Trim();
+                if (login.Length > 0) currentLogin = login;
+                continue;
+            }
+            if (currentLogin is not null && line.Contains("Active account:", StringComparison.OrdinalIgnoreCase))
+            {
+                currentActive = line.EndsWith("true", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        Flush();
+        return result;
+    }
 
     internal static PullRequest ParsePr(JsonElement n, string login)
     {
@@ -152,6 +217,14 @@ public sealed class GhClient
 
     private static async Task<string> RunGhAsync(IEnumerable<string> args, string? token, CancellationToken ct)
     {
+        var (exitCode, stdout, stderr) = await RunGhRawAsync(args, token, ct);
+        if (exitCode != 0)
+            throw new GhException($"gh terminó con código {exitCode}: {stderr.Trim()}");
+        return stdout;
+    }
+
+    private static async Task<(int ExitCode, string Stdout, string Stderr)> RunGhRawAsync(IEnumerable<string> args, string? token, CancellationToken ct)
+    {
         var psi = new ProcessStartInfo("gh")
         {
             RedirectStandardOutput = true,
@@ -179,9 +252,7 @@ public sealed class GhClient
             var stdout = p.StandardOutput.ReadToEndAsync(ct);
             var stderr = p.StandardError.ReadToEndAsync(ct);
             await p.WaitForExitAsync(ct);
-            if (p.ExitCode != 0)
-                throw new GhException($"gh terminó con código {p.ExitCode}: {(await stderr).Trim()}");
-            return await stdout;
+            return (p.ExitCode, await stdout, await stderr);
         }
     }
 }

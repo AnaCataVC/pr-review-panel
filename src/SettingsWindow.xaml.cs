@@ -1,0 +1,267 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using PrReviewPanel.Core;
+
+namespace PrReviewPanel;
+
+public partial class SettingsWindow : Window
+{
+    private sealed record AccountOption(string Login, string Label)
+    {
+        public override string ToString() => Login;
+    }
+
+    private sealed record IntOption(int Value, string Label);
+    private sealed record ThemeOption(string Value, string Label);
+
+    private static readonly IntOption[] BaseIntervals =
+    [
+        new(5, "Cada 5 minutos"),
+        new(10, "Cada 10 minutos"),
+        new(15, "Cada 15 minutos"),
+        new(30, "Cada 30 minutos"),
+        new(60, "Cada 1 hora"),
+    ];
+
+    private static readonly ThemeOption[] ThemeOptions =
+    [
+        new("system", "Como Windows"),
+        new("light", "Claro"),
+        new("dark", "Oscuro"),
+    ];
+
+    private readonly GhClient _gh;
+    private readonly Settings _initial;
+    private readonly bool _initialStartup;
+    private readonly CancellationTokenSource _lifetimeCts = new();
+    private bool _saving;
+    private bool _closed;
+
+    public SettingsWindow(GhClient gh, Settings current, bool darkChrome = false)
+    {
+        _gh = gh;
+        _initial = current;
+        _initialStartup = WindowsStartup.IsEnabled();
+        InitializeComponent();
+        PrReviewPanel.MainWindow.SetDarkChrome(this, darkChrome);
+
+        OrgBox.Text = current.Org;
+        StartupCheck.IsChecked = _initialStartup;
+
+        var intervals = BaseIntervals.ToList();
+        var safeMinutes = current.SafeRefreshMinutes;
+        if (intervals.All(i => i.Value != safeMinutes))
+            intervals.Add(new(safeMinutes, $"Cada {safeMinutes} minutos"));
+        intervals.Sort((a, b) => a.Value.CompareTo(b.Value));
+        IntervalBox.ItemsSource = intervals;
+        IntervalBox.SelectedItem = intervals.First(i => i.Value == safeMinutes);
+
+        ThemeBox.ItemsSource = ThemeOptions;
+        ThemeBox.SelectedItem = ThemeOptions.FirstOrDefault(t =>
+            string.Equals(t.Value, current.Theme.Trim(), StringComparison.OrdinalIgnoreCase)) ?? ThemeOptions[0];
+
+        AccountBox.Text = current.Login;
+
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _lifetimeCts.Cancel();
+            _lifetimeCts.Dispose();
+        };
+
+        Loaded += async (_, _) =>
+        {
+            AccountBox.Focus();
+            await DetectAccountsAsync();
+        };
+    }
+
+    private async Task DetectAccountsAsync()
+    {
+        if (_closed) return;
+        RedetectButton.IsEnabled = false;
+        EmptyAccountsPanel.Visibility = Visibility.Collapsed;
+        AccountErrorText.Visibility = Visibility.Collapsed;
+        AccountStatusText.Text = "Detectando cuentas de GitHub…";
+        AccountStatusText.Visibility = Visibility.Visible;
+
+        var typedLogin = CurrentLoginInput();
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
+            cts.CancelAfter(TimeSpan.FromSeconds(15));
+            var accounts = await _gh.GetAuthenticatedAccountsAsync(cts.Token);
+            if (_closed) return;
+            if (accounts.Count == 0)
+            {
+                AccountBox.ItemsSource = Array.Empty<AccountOption>();
+                AccountBox.Text = typedLogin;
+                AccountStatusText.Visibility = Visibility.Collapsed;
+                EmptyAccountsPanel.Visibility = Visibility.Visible;
+                return;
+            }
+
+            var options = accounts
+                .Select(a => new AccountOption(a.Login, a.IsActive ? $"{a.Login} (activa en gh)" : a.Login))
+                .ToList();
+            AccountBox.ItemsSource = options;
+
+            var target = !string.IsNullOrWhiteSpace(typedLogin)
+                ? typedLogin
+                : accounts.FirstOrDefault(a => a.IsActive)?.Login ?? accounts[0].Login;
+            var match = options.FirstOrDefault(o => string.Equals(o.Login, target, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+                AccountBox.SelectedItem = match;
+            else
+                AccountBox.Text = target;
+
+            AccountStatusText.Text = options.Count == 1
+                ? "1 cuenta detectada en GitHub CLI."
+                : $"{options.Count} cuentas detectadas en GitHub CLI.";
+        }
+        catch (OperationCanceledException)
+        {
+            if (_closed) return;
+            HandleDetectionFailure(typedLogin, "gh no respondió a tiempo al detectar cuentas.");
+        }
+        catch (GhException ex)
+        {
+            if (_closed) return;
+            HandleDetectionFailure(typedLogin, ex.Message);
+        }
+        finally
+        {
+            if (!_closed) RedetectButton.IsEnabled = true;
+        }
+    }
+
+    private void HandleDetectionFailure(string typedLogin, string errorMessage)
+    {
+        AccountBox.ItemsSource = Array.Empty<AccountOption>();
+        AccountBox.Text = typedLogin;
+        if (!string.IsNullOrWhiteSpace(typedLogin))
+        {
+            // Partial/degraded state: keep saved login editable and explain auto-detection failed.
+            AccountStatusText.Text = "No se pudieron detectar cuentas automáticamente; puedes editar los demás ajustes o escribir tu usuario.";
+        }
+        else
+        {
+            AccountStatusText.Visibility = Visibility.Collapsed;
+            ShowAccountError(errorMessage);
+        }
+    }
+
+    private string CurrentLoginInput()
+    {
+        if (AccountBox.SelectedItem is AccountOption opt &&
+            string.Equals(AccountBox.Text.Trim(), opt.Label, StringComparison.OrdinalIgnoreCase))
+            return opt.Login;
+        return AccountBox.Text.Trim();
+    }
+
+    private void ShowAccountError(string message)
+    {
+        AccountErrorText.Text = message;
+        AccountErrorText.Visibility = Visibility.Visible;
+    }
+
+    private void AccountBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(CurrentLoginInput()))
+            ShowAccountError("Ingresa o selecciona una cuenta de GitHub.");
+        else
+            AccountErrorText.Visibility = Visibility.Collapsed;
+    }
+
+    private async void Redetect_Click(object sender, RoutedEventArgs e) => await DetectAccountsAsync();
+
+    private void CopyGhLogin_Click(object sender, RoutedEventArgs e) => Clipboard.SetText("gh auth login");
+
+    private void OpenJson_Click(object sender, RoutedEventArgs e)
+    {
+        var s = Settings.Load();
+        s.Save();
+        Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Settings.FilePath}\"") { UseShellExecute = false });
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        DialogResult = false;
+        Close();
+    }
+
+    private async void Save_Click(object sender, RoutedEventArgs e)
+    {
+        if (_saving) return;
+        var login = CurrentLoginInput();
+        if (string.IsNullOrWhiteSpace(login))
+        {
+            ShowAccountError("Ingresa o selecciona una cuenta de GitHub.");
+            AccountBox.Focus();
+            return;
+        }
+
+        _saving = true;
+        SaveButton.IsEnabled = false;
+        SaveButton.Content = "Validando…";
+        AccountErrorText.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
+            cts.CancelAfter(TimeSpan.FromSeconds(15));
+            var valid = await _gh.HasValidTokenAsync(login, cts.Token);
+            if (_closed) return;
+            if (!valid)
+            {
+                ShowAccountError($"La cuenta \"{login}\" no tiene sesión activa en gh. Corre: gh auth login");
+                AccountBox.Focus();
+                return;
+            }
+
+            var updated = new Settings
+            {
+                Login = login,
+                Org = OrgBox.Text.Trim(),
+                RefreshMinutes = (IntervalBox.SelectedItem as IntOption)?.Value ?? _initial.SafeRefreshMinutes,
+                Theme = (ThemeBox.SelectedItem as ThemeOption)?.Value ?? _initial.Theme,
+                TrayMinimizeHintShown = _initial.TrayMinimizeHintShown,
+            };
+            updated.Save();
+
+            var wantStartup = StartupCheck.IsChecked == true;
+            if (wantStartup != _initialStartup && !WindowsStartup.SetEnabled(wantStartup))
+            {
+                MessageBox.Show(this,
+                    "No se pudo cambiar el inicio automático. Verifica que ejecutas PrReviewPanel.exe publicado.",
+                    "Inicio con Windows", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+
+            if (_closed) return;
+            DialogResult = true;
+            Close();
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_closed) ShowAccountError("gh no respondió a tiempo al validar la cuenta. Intenta de nuevo.");
+        }
+        catch (GhException ex)
+        {
+            if (!_closed) ShowAccountError(ex.Message);
+        }
+        finally
+        {
+            _saving = false;
+            if (!_closed)
+            {
+                SaveButton.IsEnabled = true;
+                SaveButton.Content = "Guardar y actualizar";
+            }
+        }
+    }
+}

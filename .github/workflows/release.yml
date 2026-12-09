@@ -23,18 +23,38 @@ jobs:
       - name: Verify unit tests
         run: dotnet test PrReviewPanel.slnx -c Release --nologo --verbosity minimal
 
-      - name: Publish single-file executable
+      - name: Publish application
         shell: pwsh
         run: |
           $raw = "${env:GITHUB_REF_NAME}".TrimStart('v', 'V')
           $numeric = ($raw -split '[-+]')[0]
           dotnet publish src/PrReviewPanel.csproj -c Release -warnaserror -p:Version=$raw -p:AssemblyVersion=$numeric -p:FileVersion=$numeric -o publish --nologo
 
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $raw = "${env:GITHUB_REF_NAME}".TrimStart('v', 'V')
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            $candidates = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+            )
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DAppVersion=$raw" installer/PrReviewPanel.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
+          $raw = "${env:GITHUB_REF_NAME}".TrimStart('v', 'V')
           $flags = @('--generate-notes', '--verify-tag')
           if ("${env:GITHUB_REF_NAME}" -match '-') { $flags += '--prerelease' }
-          gh release create "${env:GITHUB_REF_NAME}" publish/PrReviewPanel.exe @flags
+          gh release create "${env:GITHUB_REF_NAME}" "dist/PrReviewPanel-Setup-$raw.exe" @flags

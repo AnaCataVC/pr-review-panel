@@ -34,8 +34,8 @@ CI verification and release publishing are intentionally decoupled into separate
 - **Permissions:** `contents: write` (to create the GitHub Release and upload the executable).
 - **Steps (`windows-latest`, .NET `9.0.x`):**
   1. Executes the full `Release` xUnit suite (`dotnet test PrReviewPanel.slnx -c Release`).
-  2. Extracts the version from `GITHUB_REF_NAME` and compiles the deterministic single-file `win-x64` binary (`publish/PrReviewPanel.exe`) with `Version`, `AssemblyVersion`, and `FileVersion` stamped.
-  3. Publishes a GitHub Release via `gh release create --generate-notes --verify-tag` containing only `PrReviewPanel.exe` (GitHub computes SHA-256 digests natively for release assets).
+  2. Extracts the version from `GITHUB_REF_NAME`, publishes the deterministic `win-x64` application (`publish/`) with `Version`, `AssemblyVersion`, and `FileVersion` stamped, and compiles the Inno Setup installer (`dist/PrReviewPanel-Setup-<version>.exe`).
+  3. Publishes a GitHub Release via `gh release create --generate-notes --verify-tag` containing only `PrReviewPanel-Setup-<version>.exe` (GitHub computes SHA-256 digests natively for release assets).
 
 To cut a release from `main`:
 

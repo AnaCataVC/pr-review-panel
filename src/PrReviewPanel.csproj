@@ -13,7 +13,6 @@
     <AssemblyName>PrReviewPanel</AssemblyName>
     <LangVersion>13.0</LangVersion>
     <Deterministic>true</Deterministic>
-    <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationIcon>..\icon.ico</ApplicationIcon>

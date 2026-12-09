@@ -29,6 +29,10 @@ Drafts, titles starting with `WIP` and hold labels (`wip`, `do not review`, `on 
 - [GitHub CLI](https://cli.github.com/) signed in to the account you want to track (`gh auth login`). The app asks `gh` for that account's token, so it works even when another account is active.
 - Optional: the [Outfit](https://fonts.google.com/specimen/Outfit) and [Inter](https://fonts.google.com/specimen/Inter) fonts. Without them the app falls back to Segoe UI Variable.
 
+## Install
+
+Download and run `PrReviewPanel-Setup-<version>.exe` from [GitHub Releases](https://github.com/AnaCataVC/pr-review-panel/releases). It installs per-user into `%LOCALAPPDATA%\Programs\PR Review Panel` (no administrator privileges required), adds a Start Menu shortcut, optionally registers Windows sign-in startup, and includes a standard Windows uninstaller.
+
 ## Build and run
 
 ```powershell
@@ -39,7 +43,13 @@ dotnet build PrReviewPanel.slnx -c Release
 dotnet publish src\PrReviewPanel.csproj -c Release -o publish
 ```
 
-The second command produces a single `publish\PrReviewPanel.exe`.
+To build the Windows installer locally (requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+
+```powershell
+iscc installer\PrReviewPanel.iss
+```
+
+This produces `dist\PrReviewPanel-Setup-<version>.exe`.
 
 Tests and local pre-push hook:
 

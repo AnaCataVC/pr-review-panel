@@ -234,4 +234,47 @@ public class GhClientParseTests
     {
         Assert.Empty(GhClient.ParseAuthStatus("You are not logged into any GitHub hosts."));
     }
+
+    [Theory]
+    [InlineData("SUCCESS", Models.CiStatus.Success)]
+    [InlineData("FAILURE", Models.CiStatus.Failure)]
+    [InlineData("ERROR", Models.CiStatus.Failure)]
+    [InlineData("PENDING", Models.CiStatus.Pending)]
+    [InlineData("EXPECTED", Models.CiStatus.Pending)]
+    [InlineData(null, Models.CiStatus.None)]
+    public void ParsePr_maps_statusCheckRollup_state(string? state, Models.CiStatus expected)
+    {
+        var node = BaseNode();
+        node["commits"] = new JsonObject
+        {
+            ["nodes"] = new JsonArray(
+                new JsonObject
+                {
+                    ["commit"] = new JsonObject
+                    {
+                        ["committedDate"] = At(3).ToString("O"),
+                        ["statusCheckRollup"] = state is null ? null : new JsonObject { ["state"] = state },
+                    },
+                }),
+        };
+
+        var pr = Parse(node);
+
+        Assert.Equal(expected, pr.CiStatus);
+    }
+
+    [Fact]
+    public void ParsePr_defaults_ci_status_to_none_when_rollup_missing()
+    {
+        var node = BaseNode();
+        node["commits"] = new JsonObject
+        {
+            ["nodes"] = new JsonArray(
+                new JsonObject { ["commit"] = new JsonObject { ["committedDate"] = At(3).ToString("O") } }),
+        };
+
+        var pr = Parse(node);
+
+        Assert.Equal(Models.CiStatus.None, pr.CiStatus);
+    }
 }

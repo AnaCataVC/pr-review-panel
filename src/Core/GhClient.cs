@@ -31,7 +31,7 @@ public sealed class GhClient
                 labels(first: 10) { nodes { name } }
                 reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name } } } }
                 reviews(last: 50) { nodes { author { login __typename } state submittedAt } }
-                commits(last: 1) { nodes { commit { committedDate } } }
+                commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
                 comments(last: 40) { nodes { author { login __typename } createdAt } }
                 reviewThreads(first: 60) { nodes { isResolved comments(last: 1) { nodes { author { login __typename } createdAt } } } }
                 timelineItems(last: 10, itemTypes: [REVIEW_REQUESTED_EVENT]) {
@@ -184,7 +184,19 @@ public sealed class GhClient
         }
 
         DateTimeOffset? lastCommit = null;
-        foreach (var c in Nodes(n, "commits")) lastCommit = Date(c.GetProperty("commit"), "committedDate");
+        var ciStatus = CiStatus.None;
+        foreach (var c in Nodes(n, "commits"))
+        {
+            var commit = c.GetProperty("commit");
+            lastCommit = Date(commit, "committedDate");
+            if (commit.TryGetProperty("statusCheckRollup", out var rollup)
+                && rollup.ValueKind == JsonValueKind.Object
+                && rollup.TryGetProperty("state", out var state)
+                && state.ValueKind == JsonValueKind.String)
+            {
+                ciStatus = ParseCiStatus(state.GetString());
+            }
+        }
 
         var labels = new List<string>();
         foreach (var l in Nodes(n, "labels")) labels.Add(l.GetProperty("name").GetString() ?? "");
@@ -202,8 +214,16 @@ public sealed class GhClient
             n.GetProperty("isDraft").GetBoolean(),
             Date(n, "createdAt"),
             Date(n, "updatedAt"),
-            labels, pending, reviews, comments, threads, lastCommit, requestedAt, reviewDecision);
+            labels, pending, reviews, comments, threads, lastCommit, requestedAt, reviewDecision, ciStatus);
     }
+
+    internal static CiStatus ParseCiStatus(string? state) => state switch
+    {
+        "SUCCESS" => CiStatus.Success,
+        "FAILURE" or "ERROR" => CiStatus.Failure,
+        "PENDING" or "EXPECTED" => CiStatus.Pending,
+        _ => CiStatus.None,
+    };
 
     private static IEnumerable<JsonElement> Nodes(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var conn) && conn.ValueKind == JsonValueKind.Object

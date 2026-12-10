@@ -42,6 +42,20 @@ public class SettingsAndUiHelpersTests
     }
 
     [Fact]
+    public void CiStatusLabel_and_CiBadgeLabel_map_all_enum_values()
+    {
+        Assert.Equal("OK", MainWindow.CiStatusLabel(CiStatus.Success));
+        Assert.Equal("Falló", MainWindow.CiStatusLabel(CiStatus.Failure));
+        Assert.Equal("Corriendo", MainWindow.CiStatusLabel(CiStatus.Pending));
+        Assert.Equal("—", MainWindow.CiStatusLabel(CiStatus.None));
+
+        Assert.Equal("CI OK", MainWindow.CiBadgeLabel(CiStatus.Success));
+        Assert.Equal("CI falló", MainWindow.CiBadgeLabel(CiStatus.Failure));
+        Assert.Equal("CI …", MainWindow.CiBadgeLabel(CiStatus.Pending));
+        Assert.Equal("", MainWindow.CiBadgeLabel(CiStatus.None));
+    }
+
+    [Fact]
     public void AuthorRow_summarizes_latest_human_reviews_and_formats_status_and_pending()
     {
         var pr = Pr(
@@ -64,6 +78,7 @@ public class SettingsAndUiHelpersTests
         Assert.Equal("repo#9", row.Ref);
         Assert.Equal("https://github.com/org/repo/pull/9", ((MainWindow.IPrRow)row).Url.AbsoluteUri);
         Assert.Equal("Cambios pedidos", row.ReviewStatus);
+        Assert.Equal("—", row.Ci);
         Assert.Equal("Responder: 1 hilo sin resolver", row.Status);
         Assert.Equal("alice, @infra", row.Pending);
         Assert.Equal("bob aprobó · carol pidió cambios · dave (descartada) · erin comentó", row.Reviews);
@@ -85,6 +100,7 @@ public class SettingsAndUiHelpersTests
         Assert.Equal("repo#12", row.Ref);
         Assert.Equal("alice", row.Author);
         Assert.Equal("Cambios pedidos", row.ReviewStatus);
+        Assert.Equal("—", row.Ci);
         Assert.Equal("Pediste cambios", row.Verdict);
         Assert.Equal("Re-review", row.Action);
         Assert.Equal("hace 3 h", row.Updated);

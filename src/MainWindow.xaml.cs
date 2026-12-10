@@ -39,6 +39,22 @@ public partial class MainWindow : Window
         _ => "Pendiente",
     };
 
+    public static string CiStatusLabel(CiStatus s) => s switch
+    {
+        CiStatus.Success => "OK",
+        CiStatus.Failure => "Falló",
+        CiStatus.Pending => "Corriendo",
+        _ => "—",
+    };
+
+    public static string CiBadgeLabel(CiStatus s) => s switch
+    {
+        CiStatus.Success => "CI OK",
+        CiStatus.Failure => "CI falló",
+        CiStatus.Pending => "CI …",
+        _ => "",
+    };
+
     public void SetAccount(string login, string org)
     {
         if (string.IsNullOrWhiteSpace(login))
@@ -293,6 +309,12 @@ public partial class MainWindow : Window
         public Brush KindBg { get; } = (Brush)res.FindResource(Tone(t.Kind) + "Bg");
         public Brush KindBorder { get; } = (Brush)res.FindResource(Tone(t.Kind) + "Border");
         public Brush KindInk { get; } = (Brush)res.FindResource(Tone(t.Kind) + "Ink");
+        public string CiLabel { get; } = MainWindow.CiBadgeLabel(t.Pr.CiStatus);
+        public Visibility CiVisibility { get; } = t.Pr.CiStatus == CiStatus.None ? Visibility.Collapsed : Visibility.Visible;
+        private static string CiTone(CiStatus s) => s switch { CiStatus.Success => "Mint", CiStatus.Failure => "Pink", CiStatus.Pending => "Blue", _ => "Lilac" };
+        public Brush CiBg { get; } = (Brush)res.FindResource(CiTone(t.Pr.CiStatus) + "Bg");
+        public Brush CiBorder { get; } = (Brush)res.FindResource(CiTone(t.Pr.CiStatus) + "Border");
+        public Brush CiInk { get; } = (Brush)res.FindResource(CiTone(t.Pr.CiStatus) + "Ink");
         public string ReviewStatusLabel { get; } = MainWindow.ReviewStatusLabel(t.ReviewStatus);
         public Brush ReviewStatusBg { get; } = (Brush)res.FindResource(t.ReviewStatus switch
         {
@@ -329,6 +351,7 @@ public partial class MainWindow : Window
         public string Title { get; } = r.Pr.Title;
         public string Author { get; } = r.Pr.Author.Login;
         public string ReviewStatus { get; } = ReviewStatusLabel(r.ReviewStatus);
+        public string Ci { get; } = CiStatusLabel(r.Pr.CiStatus);
         public string Verdict { get; } = r.Verdict switch
         {
             Models.Verdict.Approved => "Aprobado",
@@ -355,6 +378,7 @@ public partial class MainWindow : Window
         public Uri Url { get; } = new(a.Pr.Url);
         public string Title { get; } = a.Pr.Title;
         public string ReviewStatus { get; } = ReviewStatusLabel(a.ReviewStatus);
+        public string Ci { get; } = CiStatusLabel(a.Pr.CiStatus);
         public string Status { get; } = a.PendingMyResponse ? "Responder: " + string.Join(" · ", a.Reasons)
             : a.Pr.IsDraft ? "Draft" : "Limpio";
         public string Reviews { get; } = Summarize(a.Pr, login);

@@ -11,6 +11,9 @@ public sealed record Comment(Actor Author, DateTimeOffset CreatedAt);
 
 public sealed record ReviewThread(bool IsResolved, Comment? LastComment);
 
+/// <summary>Aggregated CI check state on the latest commit of a PR.</summary>
+public enum CiStatus { None, Success, Pending, Failure }
+
 /// <summary>An open pull request as returned by the GraphQL search, before classification.</summary>
 public sealed record PullRequest(
     string Repo,
@@ -28,7 +31,8 @@ public sealed record PullRequest(
     IReadOnlyList<ReviewThread> Threads,
     DateTimeOffset? LastCommitAt,
     DateTimeOffset? ReviewRequestedAt,
-    string? ReviewDecision = null)
+    string? ReviewDecision = null,
+    CiStatus CiStatus = CiStatus.None)
 {
     public string Key => $"{Repo}#{Number}";
 }

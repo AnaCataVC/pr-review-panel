@@ -182,9 +182,14 @@
                           </TextBlock>
                           <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text2}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"/>
                         </StackPanel>
-                        <Border Grid.Column="2" Style="{StaticResource Pill}" Background="{Binding ReviewStatusBg}" BorderBrush="{Binding ReviewStatusBorder}" VerticalAlignment="Top" Margin="12,1,0,0">
-                          <TextBlock Text="{Binding ReviewStatusLabel}" Foreground="{Binding ReviewStatusInk}" FontSize="12" FontWeight="SemiBold"/>
-                        </Border>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,1,0,0">
+                          <Border Style="{StaticResource Pill}" Visibility="{Binding CiVisibility}" Background="{Binding CiBg}" BorderBrush="{Binding CiBorder}" Margin="0,0,6,0">
+                            <TextBlock Text="{Binding CiLabel}" Foreground="{Binding CiInk}" FontSize="12" FontWeight="SemiBold"/>
+                          </Border>
+                          <Border Style="{StaticResource Pill}" Background="{Binding ReviewStatusBg}" BorderBrush="{Binding ReviewStatusBorder}">
+                            <TextBlock Text="{Binding ReviewStatusLabel}" Foreground="{Binding ReviewStatusInk}" FontSize="12" FontWeight="SemiBold"/>
+                          </Border>
+                        </StackPanel>
                         <TextBlock Grid.Column="3" Text="{Binding Age}" Foreground="{DynamicResource Text3}" FontSize="13" Margin="16,1,0,0" Typography.NumeralAlignment="Tabular"/>
                       </Grid>
                     </Border>
@@ -212,6 +217,7 @@
               <DataGridTextColumn Header="Título" Binding="{Binding Title}" Width="*"/>
               <DataGridTextColumn Header="Autor" Binding="{Binding Author}" Width="Auto"/>
               <DataGridTextColumn Header="Estado PR" Binding="{Binding ReviewStatus}" Width="Auto"/>
+              <DataGridTextColumn Header="CI" Binding="{Binding Ci}" Width="Auto"/>
               <DataGridTextColumn Header="Tu veredicto" Binding="{Binding Verdict}" Width="Auto"/>
               <DataGridTextColumn Header="Acción" Binding="{Binding Action}" Width="Auto"/>
               <DataGridTextColumn Header="Detalle" Binding="{Binding Reason}" Width="Auto"/>
@@ -230,6 +236,7 @@
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Título" Binding="{Binding Title}" Width="*"/>
               <DataGridTextColumn Header="Estado PR" Binding="{Binding ReviewStatus}" Width="Auto"/>
+              <DataGridTextColumn Header="CI" Binding="{Binding Ci}" Width="Auto"/>
               <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="Auto"/>
               <DataGridTextColumn Header="Reviews" Binding="{Binding Reviews}" Width="Auto"/>
               <DataGridTextColumn Header="Revisores pendientes" Binding="{Binding Pending}" Width="Auto"/>
@@ -248,6 +255,7 @@
               </DataGridTemplateColumn>
               <DataGridTextColumn Header="Título" Binding="{Binding Title}" Width="*"/>
               <DataGridTextColumn Header="Estado" Binding="{Binding Status}" Width="Auto"/>
+              <DataGridTextColumn Header="CI" Binding="{Binding Ci}" Width="Auto"/>
               <DataGridTextColumn Header="Reviews" Binding="{Binding Reviews}" Width="Auto"/>
               <DataGridTextColumn Header="Actualizado" Binding="{Binding Updated}" SortMemberPath="UpdatedSort" Width="Auto"/>
             </DataGrid.Columns>

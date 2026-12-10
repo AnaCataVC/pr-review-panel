@@ -16,8 +16,15 @@ public partial class SettingsWindow : Window
         public override string ToString() => Login;
     }
 
-    private sealed record IntOption(int Value, string Label);
-    private sealed record ThemeOption(string Value, string Label);
+    private sealed record IntOption(int Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record ThemeOption(string Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
 
     private static readonly IntOption[] BaseIntervals =
     [

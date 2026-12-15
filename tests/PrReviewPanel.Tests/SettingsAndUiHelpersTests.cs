@@ -17,6 +17,14 @@ public class SettingsAndUiHelpersTests
     }
 
     [Fact]
+    public void Settings_defaults_enable_notifications_and_open_window_on_startup()
+    {
+        var defaults = new Settings();
+        Assert.False(defaults.StartMinimized);
+        Assert.True(defaults.NotificationsEnabled);
+    }
+
+    [Fact]
     public void Ago_formats_minutes_hours_days_and_clamps_sub_minute_or_future_deltas()
     {
         var now = At(100);

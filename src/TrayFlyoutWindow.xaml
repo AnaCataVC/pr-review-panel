@@ -1,0 +1,104 @@
+<Window x:Class="PrReviewPanel.TrayFlyoutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PRs pendientes"
+        Width="390" MaxHeight="520" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True"
+        AllowsTransparency="True" Background="Transparent"
+        Foreground="{DynamicResource Text1}"
+        FontFamily="{StaticResource FontBody}" FontSize="13">
+  <Border Background="{DynamicResource SurfaceApp}"
+          BorderBrush="{DynamicResource BorderSubtle}"
+          BorderThickness="1"
+          CornerRadius="16"
+          Padding="16,14">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <!-- Header -->
+      <Grid Grid.Row="0" Margin="0,0,0,10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock x:Name="Headline" Text="Cargando…" FontFamily="{StaticResource FontDisplay}" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock x:Name="Subtitle" Text="Actualizando desde GitHub" Foreground="{DynamicResource Text2}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <Button x:Name="RefreshButton" Grid.Column="1" Style="{StaticResource SubtleChipButton}" Content="Actualizar" VerticalAlignment="Center" Click="Refresh_Click"/>
+      </Grid>
+
+      <!-- Error Banner -->
+      <Border x:Name="ErrorBanner" Grid.Row="1" Background="{DynamicResource PinkBg}" BorderBrush="{DynamicResource PinkBorder}" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,0,0,10" Visibility="Collapsed">
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Error}" FontSize="12" TextWrapping="Wrap"/>
+      </Border>
+
+      <!-- Todo Items or Empty State -->
+      <ScrollViewer Grid.Row="2" MaxHeight="340" VerticalScrollBarVisibility="Auto">
+        <Grid>
+          <ItemsControl x:Name="TodoList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Click="Item_Click" Tag="{Binding Url}" Cursor="Hand" Margin="0,0,0,8" HorizontalContentAlignment="Stretch">
+                  <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                      <Border x:Name="card" Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="12,10">
+                        <ContentPresenter/>
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="card" Property="Background" Value="{DynamicResource SurfaceSunken}"/>
+                          <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Button.Template>
+                  <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <Border Grid.Column="0" Background="{Binding KindBg}" BorderBrush="{Binding KindBorder}" BorderThickness="1" CornerRadius="8" Padding="7,2" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding KindLabel}" Foreground="{Binding KindInk}" FontSize="11" FontWeight="SemiBold"/>
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding Ref}" Foreground="{DynamicResource LinkInk}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Age}" Foreground="{DynamicResource Text3}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </Grid>
+                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Text1}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Text2}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border x:Name="EmptyState" Background="{DynamicResource SurfaceCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="14,16" Visibility="Collapsed">
+            <StackPanel>
+              <TextBlock Text="Todo al día" FontWeight="SemiBold" FontSize="14"/>
+              <TextBlock Text="No hay PRs pendientes de tu revisión o respuesta." Foreground="{DynamicResource Text2}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </ScrollViewer>
+
+      <!-- Footer -->
+      <Grid Grid.Row="3" Margin="0,10,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="8"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Button Grid.Column="0" Style="{StaticResource SecondaryButton}" Content="Abrir panel completo" MinHeight="34" Padding="14,6" Click="OpenMain_Click"/>
+        <Button Grid.Column="2" Style="{StaticResource SubtleChipButton}" Content="Configuración" Padding="12,7" Click="Settings_Click"/>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

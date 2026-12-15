@@ -22,6 +22,12 @@ public sealed class Settings
     /// <summary>One-time flag so the tray-minimize hint is only shown on the first close.</summary>
     public bool TrayMinimizeHintShown { get; set; }
 
+    /// <summary>Start hidden in the system tray instead of opening the main window on launch.</summary>
+    public bool StartMinimized { get; set; }
+
+    /// <summary>Show tray balloon notifications when new to-do PRs appear.</summary>
+    public bool NotificationsEnabled { get; set; } = true;
+
     /// <summary>Hidden DataGrid column headers per grid key ("reviewer", "author", "readyToMerge").</summary>
     public Dictionary<string, List<string>> HiddenColumns { get; set; } = new();
 

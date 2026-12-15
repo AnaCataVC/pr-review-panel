@@ -409,7 +409,7 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private static void OpenGitHubUri(Uri? uri)
+    internal static void OpenGitHubUri(Uri? uri)
     {
         // URLs come from the GitHub API; only ever hand github.com pages to the shell.
         if (uri is { Scheme: "https", Host: "github.com" })

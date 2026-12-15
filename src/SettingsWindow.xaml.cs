@@ -59,6 +59,8 @@ public partial class SettingsWindow : Window
 
         OrgBox.Text = current.Org;
         StartupCheck.IsChecked = _initialStartup;
+        StartMinimizedCheck.IsChecked = current.StartMinimized;
+        NotificationsCheck.IsChecked = current.NotificationsEnabled;
 
         var intervals = BaseIntervals.ToList();
         var safeMinutes = current.SafeRefreshMinutes;
@@ -238,6 +240,8 @@ public partial class SettingsWindow : Window
                 RefreshMinutes = (IntervalBox.SelectedItem as IntOption)?.Value ?? _initial.SafeRefreshMinutes,
                 Theme = (ThemeBox.SelectedItem as ThemeOption)?.Value ?? _initial.Theme,
                 TrayMinimizeHintShown = _initial.TrayMinimizeHintShown,
+                StartMinimized = StartMinimizedCheck.IsChecked == true,
+                NotificationsEnabled = NotificationsCheck.IsChecked == true,
                 HiddenColumns = Settings.Load().HiddenColumns,
             };
             updated.Save();

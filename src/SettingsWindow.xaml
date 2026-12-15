@@ -89,6 +89,8 @@
           </Grid>
 
           <CheckBox x:Name="StartupCheck" Content="Iniciar con Windows" Foreground="{DynamicResource Text1}" Margin="0,14,0,0" Cursor="Hand"/>
+          <CheckBox x:Name="StartMinimizedCheck" Content="Iniciar minimizado en la bandeja" Foreground="{DynamicResource Text1}" Margin="0,8,0,0" Cursor="Hand"/>
+          <CheckBox x:Name="NotificationsCheck" Content="Mostrar notificaciones de nuevos PRs pendientes" Foreground="{DynamicResource Text1}" Margin="0,8,0,0" Cursor="Hand"/>
         </StackPanel>
       </Border>
     </StackPanel>

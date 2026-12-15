@@ -190,12 +190,28 @@
         <Setter.Value>
           <ControlTemplate TargetType="MenuItem">
             <Border x:Name="b" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-              <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="check" Text="✓" Width="18" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Visibility="Collapsed" VerticalAlignment="Center"/>
+                <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"/>
+              </Grid>
             </Border>
             <ControlTemplate.Triggers>
+              <Trigger Property="IsCheckable" Value="True">
+                <Setter TargetName="check" Property="Visibility" Value="Hidden"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+              </Trigger>
               <Trigger Property="IsHighlighted" Value="True">
                 <Setter TargetName="b" Property="Background" Value="{DynamicResource SurfaceSunken}"/>
                 <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="b" Property="Opacity" Value="0.45"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>

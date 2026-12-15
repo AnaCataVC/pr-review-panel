@@ -238,6 +238,7 @@ public partial class SettingsWindow : Window
                 RefreshMinutes = (IntervalBox.SelectedItem as IntOption)?.Value ?? _initial.SafeRefreshMinutes,
                 Theme = (ThemeBox.SelectedItem as ThemeOption)?.Value ?? _initial.Theme,
                 TrayMinimizeHintShown = _initial.TrayMinimizeHintShown,
+                HiddenColumns = Settings.Load().HiddenColumns,
             };
             updated.Save();
 

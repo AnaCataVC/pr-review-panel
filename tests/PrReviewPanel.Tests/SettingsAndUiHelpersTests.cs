@@ -161,4 +161,41 @@ public class SettingsAndUiHelpersTests
         Assert.False(MainWindow.MatchesFilter("missing", "repo#1", "Fix login", "alice"));
         Assert.False(MainWindow.MatchesFilter("missing", null, ""));
     }
+
+    [Fact]
+    public void AuthorRow_includes_non_review_human_commenters_without_duplicating_reviewers()
+    {
+        var pr = Pr(
+            number: 15,
+            author: Me,
+            reviews: [R("bob", "APPROVED", 2)],
+            comments: [C("bob", 3), C("carol", 4), C(Me, 5), C("ci-bot", 6, bot: true)]);
+        var row = new MainWindow.AuthorRow(new AuthorItem(pr, true, 0, ["Comentario nuevo de carol"], PrReviewStatus.Approved), Me, At(7));
+
+        Assert.Equal("bob aprobó · carol comentó", row.Reviews);
+    }
+
+    [Fact]
+    public void SetColumnHidden_adds_deduplicates_and_cleans_up_empty_grid_entries()
+    {
+        var map = new Dictionary<string, List<string>>();
+        MainWindow.SetColumnHidden(map, "reviewer", "CI", hide: false);
+        Assert.Empty(map);
+
+        MainWindow.SetColumnHidden(map, "reviewer", "CI", hide: true);
+        MainWindow.SetColumnHidden(map, "reviewer", "ci", hide: true);
+        MainWindow.SetColumnHidden(map, "reviewer", "Autor", hide: true);
+        Assert.Equal(["CI", "Autor"], map["reviewer"]);
+
+        MainWindow.SetColumnHidden(map, "reviewer", "ci", hide: false);
+        Assert.Equal(["Autor"], map["reviewer"]);
+
+        MainWindow.SetColumnHidden(map, "reviewer", "Autor", hide: false);
+        Assert.False(map.ContainsKey("reviewer"));
+
+        // Hand-edited JSON may leave a null list for a grid key.
+        map["reviewer"] = null!;
+        MainWindow.SetColumnHidden(map, "reviewer", "CI", hide: false);
+        Assert.False(map.ContainsKey("reviewer"));
+    }
 }

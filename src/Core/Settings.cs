@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
@@ -21,6 +22,9 @@ public sealed class Settings
     /// <summary>One-time flag so the tray-minimize hint is only shown on the first close.</summary>
     public bool TrayMinimizeHintShown { get; set; }
 
+    /// <summary>Hidden DataGrid column headers per grid key ("reviewer", "author", "readyToMerge").</summary>
+    public Dictionary<string, List<string>> HiddenColumns { get; set; } = new();
+
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PrReviewPanel");
 
     public static string FilePath => Path.Combine(Dir, "settings.json");
@@ -32,7 +36,11 @@ public sealed class Settings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+            {
+                var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+                loaded.HiddenColumns ??= new();
+                return loaded;
+            }
         }
         catch (JsonException)
         {

@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Navigation;
+using PrReviewPanel.Core;
 using PrReviewPanel.Models;
 
 namespace PrReviewPanel;
@@ -20,6 +24,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LoadColumnVisibility();
+        UpdateColumnsButtonVisibility();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
     }
 
@@ -244,6 +250,142 @@ public partial class MainWindow : Window
         ApplyFilters();
     }
 
+    private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, MainTabs))
+            UpdateColumnsButtonVisibility();
+    }
+
+    private (DataGrid Grid, string Key)? ActiveGrid() => MainTabs.SelectedItem switch
+    {
+        var tab when ReferenceEquals(tab, ReviewerTab) => (ReviewerGrid, "reviewer"),
+        var tab when ReferenceEquals(tab, AuthorTab) => (AuthorGrid, "author"),
+        var tab when ReferenceEquals(tab, ReadyToMergeTab) => (ReadyToMergeGrid, "readyToMerge"),
+        _ => null,
+    };
+
+    private void UpdateColumnsButtonVisibility()
+    {
+        if (ColumnsButton is null) return;
+        ColumnsButton.Visibility = ActiveGrid() is not null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void LoadColumnVisibility()
+    {
+        var hidden = Settings.Load().HiddenColumns;
+        ApplyHiddenColumns(ReviewerGrid, hidden.GetValueOrDefault("reviewer"));
+        ApplyHiddenColumns(AuthorGrid, hidden.GetValueOrDefault("author"));
+        ApplyHiddenColumns(ReadyToMergeGrid, hidden.GetValueOrDefault("readyToMerge"));
+    }
+
+    internal static void ApplyHiddenColumns(DataGrid grid, IReadOnlyCollection<string>? hiddenHeaders)
+    {
+        if (hiddenHeaders is null || hiddenHeaders.Count == 0 || grid.Columns.Count == 0) return;
+        var set = new HashSet<string>(hiddenHeaders, StringComparer.OrdinalIgnoreCase);
+        var visibleCount = 0;
+        foreach (var col in grid.Columns)
+        {
+            var header = col.Header?.ToString() ?? "";
+            var hide = set.Contains(header);
+            col.Visibility = hide ? Visibility.Collapsed : Visibility.Visible;
+            if (!hide) visibleCount++;
+        }
+        // Keep at least one column visible even if settings.json was edited to hide all of them.
+        if (visibleCount == 0)
+            grid.Columns[0].Visibility = Visibility.Visible;
+    }
+
+    internal static void SetColumnHidden(IDictionary<string, List<string>> hiddenColumns, string gridKey, string header, bool hide)
+    {
+        if (!hiddenColumns.TryGetValue(gridKey, out var list) || list is null)
+        {
+            if (!hide)
+            {
+                hiddenColumns.Remove(gridKey);
+                return;
+            }
+            list = [];
+            hiddenColumns[gridKey] = list;
+        }
+
+        if (hide)
+        {
+            if (!list.Contains(header, StringComparer.OrdinalIgnoreCase))
+                list.Add(header);
+        }
+        else
+        {
+            list.RemoveAll(h => string.Equals(h, header, StringComparison.OrdinalIgnoreCase));
+            if (list.Count == 0)
+                hiddenColumns.Remove(gridKey);
+        }
+    }
+
+    private ContextMenu BuildColumnsMenu(DataGrid grid, string gridKey)
+    {
+        var menu = new ContextMenu();
+        var visibleCount = grid.Columns.Count(c => c.Visibility == Visibility.Visible);
+        foreach (var col in grid.Columns)
+        {
+            var header = col.Header?.ToString() ?? "";
+            var isVisible = col.Visibility == Visibility.Visible;
+            var item = new MenuItem
+            {
+                Header = header,
+                IsCheckable = true,
+                IsChecked = isVisible,
+                IsEnabled = !isVisible || visibleCount > 1,
+            };
+            item.Click += (_, _) =>
+            {
+                var nowVisible = col.Visibility != Visibility.Visible;
+                if (!nowVisible && grid.Columns.Count(c => c.Visibility == Visibility.Visible) <= 1)
+                    return;
+                col.Visibility = nowVisible ? Visibility.Visible : Visibility.Collapsed;
+                var settings = Settings.Load();
+                SetColumnHidden(settings.HiddenColumns, gridKey, header, !nowVisible);
+                settings.Save();
+            };
+            menu.Items.Add(item);
+        }
+        return menu;
+    }
+
+    private void ColumnsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ActiveGrid() is not { } active) return;
+        var menu = BuildColumnsMenu(active.Grid, active.Key);
+        menu.PlacementTarget = ColumnsButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void ColumnHeader_RightClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not DependencyObject header) return;
+        var grid = FindAncestor<DataGrid>(header);
+        if (grid is null) return;
+        var key = grid == ReviewerGrid ? "reviewer"
+            : grid == AuthorGrid ? "author"
+            : grid == ReadyToMergeGrid ? "readyToMerge"
+            : null;
+        if (key is null) return;
+        var menu = BuildColumnsMenu(grid, key);
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private static T? FindAncestor<T>(DependencyObject current) where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match) return match;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
     private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F5 || (e.Key == Key.R && Keyboard.Modifiers == ModifierKeys.Control))
@@ -388,8 +530,12 @@ public partial class MainWindow : Window
 
         private static string Summarize(PullRequest pr, string login)
         {
-            var latest = pr.Reviews
+            var humanReviews = pr.Reviews
                 .Where(r => !string.Equals(r.Author.Login, login, StringComparison.OrdinalIgnoreCase) && !r.Author.IsBot)
+                .ToList();
+            var reviewedLogins = new HashSet<string>(humanReviews.Select(r => r.Author.Login), StringComparer.OrdinalIgnoreCase);
+
+            var latest = humanReviews
                 .GroupBy(r => r.Author.Login, StringComparer.OrdinalIgnoreCase)
                 .Select(g => g.OrderBy(r => r.SubmittedAt).LastOrDefault(r => r.State is "APPROVED" or "CHANGES_REQUESTED") ?? g.OrderBy(r => r.SubmittedAt).Last())
                 .Select(r => r.Author.Login + " " + r.State switch
@@ -400,6 +546,17 @@ public partial class MainWindow : Window
                     _ => "comentó",
                 })
                 .ToList();
+
+            foreach (var c in pr.Comments)
+            {
+                if (!string.Equals(c.Author.Login, login, StringComparison.OrdinalIgnoreCase)
+                    && !c.Author.IsBot
+                    && reviewedLogins.Add(c.Author.Login))
+                {
+                    latest.Add($"{c.Author.Login} comentó");
+                }
+            }
+
             return latest.Count == 0 ? "Sin reviews aún" : string.Join(" · ", latest);
         }
     }

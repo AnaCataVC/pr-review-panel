@@ -16,6 +16,8 @@ docs/automations.md     inventory and guide for repository and runtime automatio
 src/
   App.xaml(.cs)          tray, refresh timer, notifications, theme switching
   MainWindow.xaml(.cs)   the panel; row view models are nested classes
+  TrayFlyoutWindow.xaml(.cs)  compact tray popover for pending PRs and quick actions
+  SettingsWindow.xaml(.cs)    GUI settings dialog
   Themes/Light.xaml      Pastel-Tech color tokens, light
   Themes/Dark.xaml       same keys, dark
   Core/GhClient.cs       one paginated GraphQL search through `gh api graphql`, run with the tracked account's token

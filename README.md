@@ -2,7 +2,7 @@
 
 A small Windows tray app that shows which GitHub pull requests are waiting on you: PRs where you are a reviewer, and your own PRs with comments to answer. It is the desktop version of a weekly "PR Reviews Check" routine. It only reads: it never reviews, comments, approves or merges.
 
-The tray icon shows how many PRs wait on you, and a notification appears when a new one shows up.
+The tray icon shows how many PRs wait on you. Left-clicking the tray icon opens a compact popover with your pending PRs (`Te toca`) and quick actions (click any PR to open it in GitHub, refresh, or open the full panel); double-clicking or choosing *Abrir* opens the full window. When notifications are enabled, a balloon appears for newly detected pending PRs—clicking a single-PR notification opens that PR directly in GitHub.
 
 ## What it shows
 
@@ -70,6 +70,8 @@ CI/CD workflows, git hooks, and runtime automations are documented in [docs/auto
 | `Org` | empty (all) | Limit the search to one organization |
 | `RefreshMinutes` | `15` | Refresh interval, 2 to 240 |
 | `Theme` | `system` | `system` follows Windows; `light` or `dark` pins one. Also in the tray menu (*Tema*). |
+| `StartMinimized` | `false` | Start hidden in the system tray instead of opening the main window on launch |
+| `NotificationsEnabled` | `true` | Show tray balloon notifications when new pending PRs appear |
 
 ## Design
 

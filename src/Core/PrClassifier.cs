@@ -62,14 +62,20 @@ public static class PrClassifier
     }
 
     internal static bool IsReviewer(PullRequest pr, string login) =>
-        pr.PendingReviewers.Any(r => Same(r, login)) || pr.Reviews.Any(r => Same(r.Author.Login, login));
+        pr.PendingReviewers.Any(r => Same(r, login))
+        || pr.Reviews.Any(r => Same(r.Author.Login, login))
+        || pr.Comments.Any(c => Same(c.Author.Login, login));
 
     internal static ReviewerItem ClassifyReviewer(PullRequest pr, string login)
     {
         var mine = pr.Reviews.Where(r => Same(r.Author.Login, login)).OrderBy(r => r.SubmittedAt).ToList();
+        var myComments = pr.Comments.Where(c => Same(c.Author.Login, login)).OrderBy(c => c.CreatedAt).ToList();
         var verdict = VerdictOf(mine);
+        if (verdict == Verdict.NoReview && myComments.Count > 0)
+            verdict = Verdict.CommentedOnly;
         var status = ReviewStatusOf(pr);
-        DateTimeOffset? lastReview = mine.Count > 0 ? mine[^1].SubmittedAt : null;
+        DateTimeOffset? lastReview = Max(mine.Select(r => (DateTimeOffset?)r.SubmittedAt)
+            .Concat(myComments.Select(c => (DateTimeOffset?)c.CreatedAt)));
         var activity = lastReview is { } since && AuthorActedAfter(pr, since);
 
         // Rule 0: a hold wins over everything, including an existing review.
@@ -145,15 +151,18 @@ public static class PrClassifier
         if (string.Equals(pr.ReviewDecision, "APPROVED", StringComparison.OrdinalIgnoreCase))
             return PrReviewStatus.Approved;
 
+        bool hasComment = latestByReviewer.Any(r => r.State == "COMMENTED")
+            || pr.Comments.Any(c => !Same(c.Author.Login, pr.Author.Login) && !c.Author.IsBot);
+
         if (string.Equals(pr.ReviewDecision, "REVIEW_REQUIRED", StringComparison.OrdinalIgnoreCase))
-            return latestByReviewer.Any(r => r.State == "COMMENTED")
+            return hasComment
                 ? PrReviewStatus.Commented
                 : PrReviewStatus.Pending;
 
         if (latestByReviewer.Any(r => r.State == "APPROVED"))
             return PrReviewStatus.Approved;
 
-        if (latestByReviewer.Any(r => r.State == "COMMENTED"))
+        if (hasComment)
             return PrReviewStatus.Commented;
 
         return PrReviewStatus.Pending;

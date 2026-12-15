@@ -289,4 +289,31 @@ public class PrClassifierTests
         var snap = PrClassifier.Classify(prs, Me, At(6));
         Assert.Equal([3, 2, 1], snap.Todo.Select(t => t.Pr.Number));
     }
+
+    [Fact]
+    public void Top_level_comment_by_me_counts_as_commented_only_and_detects_author_reply()
+    {
+        var waiting = Pr(author: "alice", pending: [Me], comments: [C(Me, 2)], lastCommit: At(1));
+        var waitingItem = PrClassifier.ClassifyReviewer(waiting, Me);
+        Assert.Equal(Verdict.CommentedOnly, waitingItem.Verdict);
+        Assert.Equal(ReviewerAction.WaitingOnAuthor, waitingItem.Action);
+        Assert.Equal(At(2), waitingItem.MyLastReviewAt);
+
+        var replied = Pr(author: "alice", comments: [C(Me, 2), C("alice", 3)], lastCommit: At(1));
+        var snap = PrClassifier.Classify([replied], Me, At(5));
+        Assert.Single(snap.Reviewer);
+        Assert.Equal(Verdict.CommentedOnly, snap.Reviewer[0].Verdict);
+        Assert.Equal(ReviewerAction.ReReview, snap.Reviewer[0].Action);
+    }
+
+    [Fact]
+    public void Review_status_treats_human_non_author_top_level_comment_as_commented()
+    {
+        Assert.Equal(PrReviewStatus.Commented,
+            PrClassifier.ReviewStatusOf(Pr(author: "alice", comments: [C("bob", 2)])));
+        Assert.Equal(PrReviewStatus.Commented,
+            PrClassifier.ReviewStatusOf(Pr(author: "alice", comments: [C("bob", 2)], reviewDecision: "REVIEW_REQUIRED")));
+        Assert.Equal(PrReviewStatus.Pending,
+            PrClassifier.ReviewStatusOf(Pr(author: "alice", comments: [C("alice", 2), C("ci-bot", 3, bot: true)])));
+    }
 }

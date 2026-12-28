@@ -149,13 +149,15 @@ public partial class App : Application
             _ => WindowsUsesDarkApps(),
         };
         var palette = AccentPalettes.NormalizeKey(settings.AccentPalette);
-        var customHex = settings.CustomAccentHex?.Trim() ?? "";
-        var signature = $"{dark}|{palette}|{customHex}";
+        var legacyHex = settings.CustomAccentHex?.Trim() ?? "";
+        var lightHex = settings.CustomAccentLightHex?.Trim() ?? "";
+        var darkHex = settings.CustomAccentDarkHex?.Trim() ?? "";
+        var signature = $"{dark}|{palette}|{lightHex}|{darkHex}|{legacyHex}";
         if (_themeSignature == signature || _window is null) return;
         _themeSignature = signature;
         _darkApplied = dark;
         var dict = new ResourceDictionary { Source = new Uri(dark ? "Themes/Dark.xaml" : "Themes/Light.xaml", UriKind.Relative) };
-        AccentPalettes.ApplyTo(dict, palette, customHex, dark);
+        AccentPalettes.ApplyTo(dict, palette, lightHex, darkHex, legacyHex, dark);
         Resources.MergedDictionaries[0] = dict;
         _window.SetDarkChrome(dark);
         _window.Rerender();

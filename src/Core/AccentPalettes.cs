@@ -14,7 +14,7 @@ public static class AccentPalettes
     public const string DefaultKey = "lavender";
     public const string CustomKey = "custom";
 
-    public sealed record PaletteOption(string Key, string Label, string SwatchHex);
+    public sealed record PaletteOption(string Key, string Label, string SwatchLightHex, string SwatchDarkHex);
 
     public sealed record AccentTokens(
         string AccentHex,
@@ -26,12 +26,12 @@ public static class AccentPalettes
 
     public static IReadOnlyList<PaletteOption> Options { get; } =
     [
-        new("lavender", "Lavanda (Pastel-Tech)", "#8F6FFF"),
-        new("mint", "Menta", "#10B981"),
-        new("sky", "Cielo", "#3B82F6"),
-        new("rose", "Rosa", "#E11D74"),
-        new("peach", "Durazno", "#F59E0B"),
-        new(CustomKey, "Personalizado (HEX)", "#8F6FFF"),
+        new("lavender", "Lavanda (Pastel-Tech)", "#8F6FFF", "#A855F7"),
+        new("mint", "Menta", "#0F7A5C", "#34D399"),
+        new("sky", "Cielo", "#2A5C9A", "#60A5FA"),
+        new("rose", "Rosa", "#C23B6B", "#F472B6"),
+        new("peach", "Durazno", "#B45309", "#FBBF24"),
+        new(CustomKey, "Personalizado (claro / oscuro)", "#8F6FFF", "#A855F7"),
     ];
 
     private static readonly Dictionary<string, (AccentTokens Light, AccentTokens Dark)> Presets = new(StringComparer.OrdinalIgnoreCase)
@@ -75,11 +75,28 @@ public static class AccentPalettes
 
     public static string FormatHex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
-    public static AccentTokens Resolve(string? paletteKey, string? customHex, bool dark)
+    public static AccentTokens Resolve(string? paletteKey, string? customHex, bool dark) =>
+        Resolve(paletteKey, customHex, customHex, customHex, dark);
+
+    public static AccentTokens Resolve(
+        string? paletteKey,
+        string? customLightHex,
+        string? customDarkHex,
+        string? legacyCustomHex,
+        bool dark)
     {
         var key = NormalizeKey(paletteKey);
-        if (key == CustomKey && TryParseHex(customHex, out var baseColor))
-            return DeriveFromColor(baseColor, dark);
+        if (key == CustomKey)
+        {
+            var preferred = dark ? customDarkHex : customLightHex;
+            var alternate = dark ? customLightHex : customDarkHex;
+            if (TryParseHex(preferred, out var preferredColor))
+                return DeriveFromColor(preferredColor, dark);
+            if (TryParseHex(legacyCustomHex, out var legacyColor))
+                return DeriveFromColor(legacyColor, dark);
+            if (TryParseHex(alternate, out var alternateColor))
+                return DeriveFromColor(alternateColor, dark);
+        }
         if (Presets.TryGetValue(key, out var pair))
             return dark ? pair.Dark : pair.Light;
         var fallback = Presets[DefaultKey];
@@ -107,9 +124,19 @@ public static class AccentPalettes
     }
 
     /// <summary>Applies the resolved accent tokens onto a theme ResourceDictionary.</summary>
-    public static void ApplyTo(ResourceDictionary target, string? paletteKey, string? customHex, bool dark)
+    public static void ApplyTo(ResourceDictionary target, string? paletteKey, string? customHex, bool dark) =>
+        ApplyTo(target, paletteKey, customHex, customHex, customHex, dark);
+
+    /// <summary>Applies the resolved accent tokens (with independent Light/Dark custom hex) onto a theme ResourceDictionary.</summary>
+    public static void ApplyTo(
+        ResourceDictionary target,
+        string? paletteKey,
+        string? customLightHex,
+        string? customDarkHex,
+        string? legacyCustomHex,
+        bool dark)
     {
-        var t = Resolve(paletteKey, customHex, dark);
+        var t = Resolve(paletteKey, customLightHex, customDarkHex, legacyCustomHex, dark);
         target["Accent"] = BrushFromHex(t.AccentHex);
         target["LinkInk"] = BrushFromHex(t.LinkInkHex);
         target["PrimaryButtonFg"] = BrushFromHex(t.ButtonFgHex);

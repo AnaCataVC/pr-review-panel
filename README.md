@@ -71,7 +71,9 @@ CI/CD workflows, git hooks, and runtime automations are documented in [docs/auto
 | `RefreshMinutes` | `15` | Refresh interval, 2 to 240 |
 | `Theme` | `system` | `system` follows Windows; `light` or `dark` pins one. Also in the tray menu (*Tema*). |
 | `AccentPalette` | `lavender` | Accent color preset: `lavender`, `mint`, `sky`, `rose`, `peach`, or `custom` |
-| `CustomAccentHex` | empty | Custom `#RRGGBB` accent color used when `AccentPalette` is `custom` |
+| `CustomAccentHex` | empty | Legacy shared `#RRGGBB` fallback when mode-specific custom colors are empty |
+| `CustomAccentLightHex` | empty | Custom `#RRGGBB` accent color for Light mode when `AccentPalette` is `custom` |
+| `CustomAccentDarkHex` | empty | Custom `#RRGGBB` accent color for Dark mode when `AccentPalette` is `custom` |
 | `StartMinimized` | `false` | Start hidden in the system tray instead of opening the main window on launch |
 | `NotificationsEnabled` | `true` | Show tray balloon notifications when new pending PRs appear |
 

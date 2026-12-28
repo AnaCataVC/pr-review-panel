@@ -22,8 +22,14 @@ public sealed class Settings
     /// <summary>Named accent palette ("lavender", "mint", "sky", "rose", "peach", or "custom").</summary>
     public string AccentPalette { get; set; } = AccentPalettes.DefaultKey;
 
-    /// <summary>Optional custom accent color in #RRGGBB format, used when AccentPalette is "custom".</summary>
+    /// <summary>Optional custom accent color in #RRGGBB format (legacy shared fallback).</summary>
     public string CustomAccentHex { get; set; } = "";
+
+    /// <summary>Optional custom accent color in #RRGGBB format for Light theme.</summary>
+    public string CustomAccentLightHex { get; set; } = "";
+
+    /// <summary>Optional custom accent color in #RRGGBB format for Dark theme.</summary>
+    public string CustomAccentDarkHex { get; set; } = "";
 
     /// <summary>One-time flag so the tray-minimize hint is only shown on the first close.</summary>
     public bool TrayMinimizeHintShown { get; set; }

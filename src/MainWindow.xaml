@@ -83,7 +83,8 @@
         <TextBlock x:Name="Status" Margin="0,6,0,0" Foreground="{DynamicResource Text2}" FontSize="13" TextWrapping="Wrap"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-        <Button x:Name="AccountButton" Style="{StaticResource SubtleChipButton}" Content="Configurar cuenta" ToolTip="Configurar cuenta y preferencias (Ctrl+,)" VerticalAlignment="Center" Margin="0,0,12,0" Click="Settings_Click"/>
+        <Button x:Name="AccountButton" Style="{StaticResource SubtleChipButton}" Content="Sin cuenta" ToolTip="Cuenta activa · clic para cambiar (Ctrl+,)" AutomationProperties.Name="Cuenta activa de GitHub" VerticalAlignment="Center" Margin="0,0,10,0" Click="Settings_Click"/>
+        <Button x:Name="SettingsButton" Style="{StaticResource SecondaryButton}" Content="⚙ Configuración" ToolTip="Configuración, temas y colores (Ctrl+,)" AutomationProperties.Name="Configuración, temas y colores" VerticalAlignment="Center" Margin="0,0,10,0" Click="Settings_Click"/>
         <Button x:Name="RefreshButton" Style="{StaticResource PrimaryButton}" Content="Actualizar" ToolTip="Actualizar PRs (F5)" Click="Refresh_Click"/>
       </StackPanel>
     </Grid>

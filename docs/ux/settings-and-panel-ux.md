@@ -7,7 +7,7 @@
 ## 1. User Intent & Mental Model
 - **Primary User Goal:** Track pending GitHub PRs and configure the tracked account (`Login`), optional organization (`Org`), refresh cadence, theme mode, and accent palette without hand-editing JSON.
 - **Secondary Goals:** Quickly find a specific PR across tabs, jump from summary counters to actionable lists, recover from `gh` errors with one click, and customize the accent color (preset or custom `#RRGGBB`) with harmonious Light/Dark adaptation.
-- **Progressive Disclosure Strategy:** Settings are organized into two concise cards: **Cuenta y alcance** (GitHub login & optional org) and **Actualización y sistema** (refresh cadence, theme mode, accent palette with expandable custom HEX field, startup, and notifications). Raw `settings.json` stays available as a secondary footer action.
+- **Progressive Disclosure Strategy:** Settings are organized into three concise cards: **Cuenta y alcance** (GitHub login & optional org), **Apariencia (tema y colores)** (Light/Dark/System mode, accent palette with dual swatches, and independent Light/Dark custom HEX fields), and **Actualización y sistema** (refresh cadence, startup, and notifications). Raw `settings.json` stays available as a secondary footer action. In `MainWindow`, a dedicated **`⚙ Configuración`** button sits next to `Actualizar` so theme and color settings are immediately discoverable without guessing that `@login` is clickable.
 
 ## 2. The 5 Essential UX States
 
@@ -34,7 +34,8 @@
 | :--- | :--- | :--- |
 | Settings Primary | `"Guardar y actualizar"` | Validates token and custom HEX, saves `settings.json`, applies theme/palette/startup, triggers refresh |
 | Settings Cancel | `"Cancelar"` | Closes dialog without saving (`Esc`) |
-| Account Header Chip | `"@login · org"` (clickable) | Opens Settings dialog (`Ctrl+,`) |
+| Settings Header Button | `"⚙ Configuración"` | Dedicated button in `MainWindow` header (`Ctrl+,`) for account, theme, and color settings |
+| Account Header Chip | `"@login · org"` (clickable) | Shows active account scope and also opens Settings (`Ctrl+,`) |
 | Error Banner Retry | `"Reintentar"` | Re-runs `RefreshAsync()` (disabled while busy) |
 | Error Banner Settings | `"Configurar cuenta"` | Opens Settings dialog to fix account/token |
 | Search Clear | `"Limpiar"` / `"Limpiar filtro"` | Clears filter text/kind and restores full list |

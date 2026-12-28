@@ -27,7 +27,7 @@ public partial class SettingsWindow : Window
         public override string ToString() => Label;
     }
 
-    private sealed record PaletteChoice(string Key, string Label, Brush SwatchBrush)
+    private sealed record PaletteChoice(string Key, string Label, Brush LightSwatchBrush, Brush DarkSwatchBrush)
     {
         public override string ToString() => Label;
     }
@@ -83,14 +83,26 @@ public partial class SettingsWindow : Window
             string.Equals(t.Value, current.Theme.Trim(), StringComparison.OrdinalIgnoreCase)) ?? ThemeOptions[0];
 
         var paletteChoices = AccentPalettes.Options
-            .Select(o => new PaletteChoice(o.Key, o.Label, AccentPalettes.BrushFromHex(o.SwatchHex)))
+            .Select(o => new PaletteChoice(
+                o.Key,
+                o.Label,
+                AccentPalettes.BrushFromHex(o.SwatchLightHex),
+                AccentPalettes.BrushFromHex(o.SwatchDarkHex)))
             .ToList();
         PaletteBox.ItemsSource = paletteChoices;
         var selectedPalette = AccentPalettes.NormalizeKey(current.AccentPalette);
         PaletteBox.SelectedItem = paletteChoices.FirstOrDefault(p => p.Key == selectedPalette) ?? paletteChoices[0];
-        CustomHexBox.Text = string.IsNullOrWhiteSpace(current.CustomAccentHex) ? "#8F6FFF" : current.CustomAccentHex.Trim();
+        var lightInitial = !string.IsNullOrWhiteSpace(current.CustomAccentLightHex)
+            ? current.CustomAccentLightHex.Trim()
+            : !string.IsNullOrWhiteSpace(current.CustomAccentHex) ? current.CustomAccentHex.Trim() : "#8F6FFF";
+        var darkInitial = !string.IsNullOrWhiteSpace(current.CustomAccentDarkHex)
+            ? current.CustomAccentDarkHex.Trim()
+            : !string.IsNullOrWhiteSpace(current.CustomAccentHex) ? current.CustomAccentHex.Trim() : "#A855F7";
+        CustomLightHexBox.Text = lightInitial;
+        CustomDarkHexBox.Text = darkInitial;
         UpdateCustomHexVisibility();
-        UpdateCustomHexPreview();
+        UpdateCustomHexPreview(CustomLightHexBox.Text, CustomLightPreview);
+        UpdateCustomHexPreview(CustomDarkHexBox.Text, CustomDarkPreview);
 
         AccountBox.Text = current.Login;
 
@@ -228,12 +240,14 @@ public partial class SettingsWindow : Window
         CustomHexRow.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void UpdateCustomHexPreview()
+    private void UpdateCustomHexPreview(string text, System.Windows.Controls.Border preview)
     {
-        if (AccentPalettes.TryParseHex(CustomHexBox.Text, out var color))
+        if (AccentPalettes.TryParseHex(text, out var color))
         {
-            CustomHexPreview.Background = new SolidColorBrush(color);
-            if (_customHexErrorShown)
+            preview.Background = new SolidColorBrush(color);
+            if (_customHexErrorShown
+                && AccentPalettes.TryParseHex(CustomLightHexBox.Text, out _)
+                && AccentPalettes.TryParseHex(CustomDarkHexBox.Text, out _))
             {
                 _customHexErrorShown = false;
                 CustomHexErrorText.Visibility = Visibility.Collapsed;
@@ -241,19 +255,28 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void CustomHexBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
-        UpdateCustomHexPreview();
+    private void CustomLightHexBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        UpdateCustomHexPreview(CustomLightHexBox.Text, CustomLightPreview);
 
-    private void CustomHexBox_LostFocus(object sender, RoutedEventArgs e)
+    private void CustomDarkHexBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        UpdateCustomHexPreview(CustomDarkHexBox.Text, CustomDarkPreview);
+
+    private void ValidateCustomHexField(string text, string modeLabel)
     {
         if ((PaletteBox.SelectedItem as PaletteChoice)?.Key != AccentPalettes.CustomKey) return;
-        if (!AccentPalettes.TryParseHex(CustomHexBox.Text, out _))
+        if (!AccentPalettes.TryParseHex(text, out _))
         {
             _customHexErrorShown = true;
-            CustomHexErrorText.Text = "Usa un color hexadecimal válido, por ejemplo #8F6FFF.";
+            CustomHexErrorText.Text = $"Usa un color hexadecimal válido para {modeLabel}, por ejemplo #8F6FFF.";
             CustomHexErrorText.Visibility = Visibility.Visible;
         }
     }
+
+    private void CustomLightHexBox_LostFocus(object sender, RoutedEventArgs e) =>
+        ValidateCustomHexField(CustomLightHexBox.Text, "modo claro");
+
+    private void CustomDarkHexBox_LostFocus(object sender, RoutedEventArgs e) =>
+        ValidateCustomHexField(CustomDarkHexBox.Text, "modo oscuro");
 
     private async void Redetect_Click(object sender, RoutedEventArgs e) => await DetectAccountsAsync();
 
@@ -284,14 +307,26 @@ public partial class SettingsWindow : Window
         }
 
         var paletteKey = (PaletteBox.SelectedItem as PaletteChoice)?.Key ?? AccentPalettes.DefaultKey;
-        var customHex = CustomHexBox.Text.Trim();
-        if (paletteKey == AccentPalettes.CustomKey && !AccentPalettes.TryParseHex(customHex, out _))
+        var customLightHex = CustomLightHexBox.Text.Trim();
+        var customDarkHex = CustomDarkHexBox.Text.Trim();
+        if (paletteKey == AccentPalettes.CustomKey)
         {
-            _customHexErrorShown = true;
-            CustomHexErrorText.Text = "Usa un color hexadecimal válido, por ejemplo #8F6FFF.";
-            CustomHexErrorText.Visibility = Visibility.Visible;
-            CustomHexBox.Focus();
-            return;
+            if (!AccentPalettes.TryParseHex(customLightHex, out _))
+            {
+                _customHexErrorShown = true;
+                CustomHexErrorText.Text = "Usa un color hexadecimal válido para modo claro, por ejemplo #8F6FFF.";
+                CustomHexErrorText.Visibility = Visibility.Visible;
+                CustomLightHexBox.Focus();
+                return;
+            }
+            if (!AccentPalettes.TryParseHex(customDarkHex, out _))
+            {
+                _customHexErrorShown = true;
+                CustomHexErrorText.Text = "Usa un color hexadecimal válido para modo oscuro, por ejemplo #A855F7.";
+                CustomHexErrorText.Visibility = Visibility.Visible;
+                CustomDarkHexBox.Focus();
+                return;
+            }
         }
 
         _saving = true;
@@ -319,8 +354,14 @@ public partial class SettingsWindow : Window
                 RefreshMinutes = (IntervalBox.SelectedItem as IntOption)?.Value ?? _initial.SafeRefreshMinutes,
                 Theme = (ThemeBox.SelectedItem as ThemeOption)?.Value ?? _initial.Theme,
                 AccentPalette = paletteKey,
-                CustomAccentHex = AccentPalettes.TryParseHex(customHex, out var parsedHex)
-                    ? AccentPalettes.FormatHex(parsedHex)
+                CustomAccentHex = AccentPalettes.TryParseHex(customLightHex, out var parsedLight)
+                    ? AccentPalettes.FormatHex(parsedLight)
+                    : "",
+                CustomAccentLightHex = AccentPalettes.TryParseHex(customLightHex, out parsedLight)
+                    ? AccentPalettes.FormatHex(parsedLight)
+                    : "",
+                CustomAccentDarkHex = AccentPalettes.TryParseHex(customDarkHex, out var parsedDark)
+                    ? AccentPalettes.FormatHex(parsedDark)
                     : "",
                 TrayMinimizeHintShown = _initial.TrayMinimizeHintShown,
                 StartMinimized = StartMinimizedCheck.IsChecked == true,

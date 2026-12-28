@@ -24,6 +24,8 @@ public class SettingsAndUiHelpersTests
         Assert.True(defaults.NotificationsEnabled);
         Assert.Equal("lavender", defaults.AccentPalette);
         Assert.Equal("", defaults.CustomAccentHex);
+        Assert.Equal("", defaults.CustomAccentLightHex);
+        Assert.Equal("", defaults.CustomAccentDarkHex);
     }
 
     [Fact]
@@ -45,14 +47,19 @@ public class SettingsAndUiHelpersTests
         var dark = AccentPalettes.Resolve("mint", "", dark: true);
         Assert.NotEqual(light.AccentHex, dark.AccentHex);
 
-        var customLight = AccentPalettes.Resolve("custom", "#FF6600", dark: false);
-        var customDark = AccentPalettes.Resolve("custom", "#FF6600", dark: true);
-        Assert.NotEqual(customLight.AccentHex, customDark.AccentHex);
-        Assert.True(AccentPalettes.TryParseHex(customLight.GradientStartHex, out _));
-        Assert.True(AccentPalettes.TryParseHex(customLight.ButtonFgHex, out _));
+        // Independent light and dark custom hex colors resolve separately.
+        var splitLight = AccentPalettes.Resolve("custom", "#0EA5E9", "#F43F5E", "", dark: false);
+        var splitDark = AccentPalettes.Resolve("custom", "#0EA5E9", "#F43F5E", "", dark: true);
+        Assert.NotEqual(splitLight.AccentHex, splitDark.AccentHex);
+        Assert.Equal(AccentPalettes.DeriveFromColor(AccentPalettes.ColorFromHex("#0EA5E9"), dark: false), splitLight);
+        Assert.Equal(AccentPalettes.DeriveFromColor(AccentPalettes.ColorFromHex("#F43F5E"), dark: true), splitDark);
+
+        // Legacy single custom hex acts as fallback when mode-specific colors are empty.
+        var legacyLight = AccentPalettes.Resolve("custom", "", "", "#FF6600", dark: false);
+        Assert.Equal(AccentPalettes.DeriveFromColor(AccentPalettes.ColorFromHex("#FF6600"), dark: false), legacyLight);
 
         // Invalid custom hex falls back gracefully to default lavender preset.
-        var fallback = AccentPalettes.Resolve("custom", "bad", dark: false);
+        var fallback = AccentPalettes.Resolve("custom", "bad", "bad", "", dark: false);
         var lavender = AccentPalettes.Resolve("lavender", "", dark: false);
         Assert.Equal(lavender, fallback);
     }

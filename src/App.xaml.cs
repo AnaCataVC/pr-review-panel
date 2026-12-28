@@ -30,6 +30,7 @@ public partial class App : Application
     private bool _refreshPending;
     private bool _exiting;
     private bool? _darkApplied;
+    private string? _themeSignature;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -140,15 +141,22 @@ public partial class App : Application
 
     private void ApplyTheme()
     {
-        var dark = Settings.Load().Theme.Trim().ToLowerInvariant() switch
+        var settings = Settings.Load();
+        var dark = settings.Theme.Trim().ToLowerInvariant() switch
         {
             "dark" => true,
             "light" => false,
             _ => WindowsUsesDarkApps(),
         };
-        if (_darkApplied == dark || _window is null) return;
+        var palette = AccentPalettes.NormalizeKey(settings.AccentPalette);
+        var customHex = settings.CustomAccentHex?.Trim() ?? "";
+        var signature = $"{dark}|{palette}|{customHex}";
+        if (_themeSignature == signature || _window is null) return;
+        _themeSignature = signature;
         _darkApplied = dark;
-        Resources.MergedDictionaries[0] = new ResourceDictionary { Source = new Uri(dark ? "Themes/Dark.xaml" : "Themes/Light.xaml", UriKind.Relative) };
+        var dict = new ResourceDictionary { Source = new Uri(dark ? "Themes/Dark.xaml" : "Themes/Light.xaml", UriKind.Relative) };
+        AccentPalettes.ApplyTo(dict, palette, customHex, dark);
+        Resources.MergedDictionaries[0] = dict;
         _window.SetDarkChrome(dark);
         _window.Rerender();
         _flyout?.Rerender();

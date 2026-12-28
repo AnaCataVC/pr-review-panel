@@ -75,6 +75,8 @@ public partial class MainWindow : Window
     {
         RefreshButton.IsEnabled = !busy;
         RefreshButton.Content = busy ? "Actualizando…" : "Actualizar";
+        ErrorRetryButton.IsEnabled = !busy;
+        TodoLoading.Visibility = busy && _last is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void ShowError(string message)
@@ -188,34 +190,66 @@ public partial class MainWindow : Window
             .ToList();
         TodoList.ItemsSource = todoFiltered;
 
+        var hasQuery = !string.IsNullOrWhiteSpace(query);
+        var hasTodoFilter = hasQuery || _kindFilter is not null;
+
         if (todoFiltered.Count == 0)
         {
             TodoEmpty.Visibility = Visibility.Visible;
-            var hasFilter = !string.IsNullOrWhiteSpace(query) || _kindFilter is not null;
-            TodoEmptyBadge.Text = hasFilter ? "Sin coincidencias" : "Al día";
-            TodoEmptyText.Text = hasFilter
+            TodoEmptyBadge.Text = hasTodoFilter ? "Sin coincidencias" : "Al día";
+            TodoEmptyText.Text = hasTodoFilter
                 ? "Ningún PR coincide con el filtro actual."
                 : "Ningún PR espera review ni respuesta tuya.";
+            TodoClearFilterButton.Visibility = hasTodoFilter ? Visibility.Visible : Visibility.Collapsed;
         }
         else
         {
             TodoEmpty.Visibility = Visibility.Collapsed;
         }
 
-        ReviewerGrid.ItemsSource = s.Reviewer
+        var reviewerRows = s.Reviewer
             .Where(r => MatchesFilter(query, r.Pr.Key, r.Pr.Title, r.Pr.Author.Login, r.Reason))
             .Select(r => new ReviewerRow(r, now))
             .ToList();
+        ReviewerGrid.ItemsSource = reviewerRows;
+        UpdateGridEmpty(reviewerRows.Count, hasQuery, ReviewerEmpty, ReviewerEmptyBadge, ReviewerEmptyText, ReviewerClearFilterButton,
+            "No tienes PRs asignados como revisora.");
 
-        AuthorGrid.ItemsSource = s.Author
+        var authorRows = s.Author
             .Where(a => MatchesFilter(query, a.Pr.Key, a.Pr.Title, s.Login, string.Join(" ", a.Reasons)))
             .Select(a => new AuthorRow(a, s.Login, now))
             .ToList();
+        AuthorGrid.ItemsSource = authorRows;
+        UpdateGridEmpty(authorRows.Count, hasQuery, AuthorEmpty, AuthorEmptyBadge, AuthorEmptyText, AuthorClearFilterButton,
+            "No tienes PRs abiertos en este alcance.");
 
-        ReadyToMergeGrid.ItemsSource = s.ReadyToMergeList
+        var readyRows = s.ReadyToMergeList
             .Where(a => MatchesFilter(query, a.Pr.Key, a.Pr.Title, s.Login))
             .Select(a => new AuthorRow(a, s.Login, now))
             .ToList();
+        ReadyToMergeGrid.ItemsSource = readyRows;
+        UpdateGridEmpty(readyRows.Count, hasQuery, ReadyToMergeEmpty, ReadyToMergeEmptyBadge, ReadyToMergeEmptyText, ReadyToMergeClearFilterButton,
+            "Ningún PR propio está listo para mergear aún.");
+    }
+
+    private static void UpdateGridEmpty(
+        int count,
+        bool hasQuery,
+        FrameworkElement panel,
+        TextBlock badge,
+        TextBlock text,
+        FrameworkElement clearButton,
+        string emptyMessage)
+    {
+        if (count > 0)
+        {
+            panel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        panel.Visibility = Visibility.Visible;
+        badge.Text = hasQuery ? "Sin coincidencias" : "Al día";
+        text.Text = hasQuery ? "Ningún PR coincide con el filtro actual." : emptyMessage;
+        clearButton.Visibility = hasQuery ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ToggleKindFilter(TodoKind kind)
@@ -247,6 +281,13 @@ public partial class MainWindow : Window
     private void ClearKindFilter_Click(object sender, RoutedEventArgs e)
     {
         _kindFilter = null;
+        ApplyFilters();
+    }
+
+    private void ClearAllFilters_Click(object sender, RoutedEventArgs e)
+    {
+        _kindFilter = null;
+        SearchBox.Text = "";
         ApplyFilters();
     }
 
@@ -436,8 +477,6 @@ public partial class MainWindow : Window
         if (d < TimeSpan.FromDays(1)) return $"hace {(int)d.TotalHours} h";
         return $"hace {(int)d.TotalDays} d";
     }
-
-    private static string Short(DateTimeOffset when) => when.ToLocalTime().ToString("dd MMM HH:mm", Es);
 
     public interface IPrRow
     {

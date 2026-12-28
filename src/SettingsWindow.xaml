@@ -35,6 +35,8 @@
 
           <ComboBox x:Name="AccountBox" Style="{StaticResource FieldComboBox}" IsEditable="True"
                     DisplayMemberPath="Label" TextSearch.TextPath="Login"
+                    AutomationProperties.Name="Cuenta de GitHub"
+                    TextBoxBase.TextChanged="AccountBox_TextChanged"
                     LostFocus="AccountBox_LostFocus"/>
 
           <TextBlock x:Name="AccountStatusText" Foreground="{DynamicResource Text2}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
@@ -50,7 +52,7 @@
 
           <TextBlock Text="Organización (opcional)" FontWeight="SemiBold" Margin="0,14,0,6"/>
           <Grid>
-            <TextBox x:Name="OrgBox" Style="{StaticResource InputBox}"/>
+            <TextBox x:Name="OrgBox" Style="{StaticResource InputBox}" AutomationProperties.Name="Organización opcional"/>
             <TextBlock Text="Todas las organizaciones" Foreground="{DynamicResource Text3}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,0,0">
               <TextBlock.Style>
                 <Style TargetType="TextBlock">
@@ -80,13 +82,41 @@
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
               <TextBlock Text="Frecuencia" FontWeight="SemiBold" Margin="0,0,0,6"/>
-              <ComboBox x:Name="IntervalBox" Style="{StaticResource FieldComboBox}" DisplayMemberPath="Label"/>
+              <ComboBox x:Name="IntervalBox" Style="{StaticResource FieldComboBox}" DisplayMemberPath="Label" AutomationProperties.Name="Frecuencia de actualización"/>
             </StackPanel>
             <StackPanel Grid.Column="2">
               <TextBlock Text="Tema" FontWeight="SemiBold" Margin="0,0,0,6"/>
-              <ComboBox x:Name="ThemeBox" Style="{StaticResource FieldComboBox}" DisplayMemberPath="Label"/>
+              <ComboBox x:Name="ThemeBox" Style="{StaticResource FieldComboBox}" DisplayMemberPath="Label" AutomationProperties.Name="Tema de color"/>
             </StackPanel>
           </Grid>
+
+          <TextBlock Text="Paleta de acento" FontWeight="SemiBold" Margin="0,14,0,6"/>
+          <ComboBox x:Name="PaletteBox" Style="{StaticResource FieldComboBox}" AutomationProperties.Name="Paleta de color de acento" SelectionChanged="PaletteBox_SelectionChanged">
+            <ComboBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Orientation="Horizontal">
+                  <Border Width="12" Height="12" CornerRadius="6" Background="{Binding SwatchBrush}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <StackPanel x:Name="CustomHexRow" Visibility="Collapsed" Margin="0,10,0,0">
+            <TextBlock Text="Color personalizado (HEX)" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"/>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border x:Name="CustomHexPreview" Grid.Column="0" Width="36" Height="36" CornerRadius="10" Background="{DynamicResource Accent}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"/>
+              <TextBox x:Name="CustomHexBox" Grid.Column="2" Style="{StaticResource InputBox}" MaxLength="7"
+                       AutomationProperties.Name="Color personalizado en formato hexadecimal"
+                       TextChanged="CustomHexBox_TextChanged" LostFocus="CustomHexBox_LostFocus"/>
+            </Grid>
+            <TextBlock x:Name="CustomHexErrorText" Foreground="{DynamicResource Error}" FontSize="12" Margin="0,4,0,0" Visibility="Collapsed"/>
+          </StackPanel>
 
           <CheckBox x:Name="StartupCheck" Content="Iniciar con Windows" Foreground="{DynamicResource Text1}" Margin="0,14,0,0" Cursor="Hand"/>
           <CheckBox x:Name="StartMinimizedCheck" Content="Iniciar minimizado en la bandeja" Foreground="{DynamicResource Text1}" Margin="0,8,0,0" Cursor="Hand"/>

@@ -13,6 +13,7 @@ PrReviewPanel.slnx      root solution (app + unit tests)
 .github/workflows/      decoupled ci.yml (push/PR) and release.yml (v* tags)
 .githooks/pre-push      local path-privacy and unit-test gate
 docs/automations.md     inventory and guide for repository and runtime automations
+docs/ux/settings-and-panel-ux.md  UX specification, 5-state matrix, and microcopy
 src/
   App.xaml(.cs)          tray, refresh timer, notifications, theme switching
   MainWindow.xaml(.cs)   the panel; row view models are nested classes
@@ -20,6 +21,7 @@ src/
   SettingsWindow.xaml(.cs)    GUI settings dialog
   Themes/Light.xaml      Pastel-Tech color tokens, light
   Themes/Dark.xaml       same keys, dark
+  Core/AccentPalettes.cs named accent presets and custom HEX token derivation
   Core/GhClient.cs       one paginated GraphQL search through `gh api graphql`, run with the tracked account's token
   Core/PrClassifier.cs   pure decision rules (reviewer and author side, to-do ordering)
   Core/Settings.cs       %APPDATA%\PrReviewPanel\settings.json

@@ -71,6 +71,7 @@ public partial class TrayFlyoutWindow : Window
     {
         RefreshButton.IsEnabled = !busy;
         RefreshButton.Content = busy ? "Actualizando…" : "Actualizar";
+        LoadingState.Visibility = busy && _last is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void ShowError(string message)
@@ -103,7 +104,7 @@ public partial class TrayFlyoutWindow : Window
         ErrorBanner.Visibility = Visibility.Collapsed;
 
         var n = s.Todo.Count;
-        Headline.Text = n == 0 ? "Nada pendiente" : n == 1 ? "1 PR te espera" : $"{n} PRs te esperan";
+        Headline.Text = n == 0 ? "Nada te espera" : n == 1 ? "1 PR te espera" : $"{n} PRs te esperan";
         var scope = string.IsNullOrWhiteSpace(org) ? "Todas las orgs" : org;
         Subtitle.Text = $"{scope} · {s.FetchedAt.ToLocalTime():HH:mm}";
 

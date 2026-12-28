@@ -70,9 +70,13 @@ CI/CD workflows, git hooks, and runtime automations are documented in [docs/auto
 | `Org` | empty (all) | Limit the search to one organization |
 | `RefreshMinutes` | `15` | Refresh interval, 2 to 240 |
 | `Theme` | `system` | `system` follows Windows; `light` or `dark` pins one. Also in the tray menu (*Tema*). |
+| `AccentPalette` | `lavender` | Accent color preset: `lavender`, `mint`, `sky`, `rose`, `peach`, or `custom` |
+| `CustomAccentHex` | empty | Custom `#RRGGBB` accent color used when `AccentPalette` is `custom` |
 | `StartMinimized` | `false` | Start hidden in the system tray instead of opening the main window on launch |
 | `NotificationsEnabled` | `true` | Show tray balloon notifications when new pending PRs appear |
 
 ## Design
 
-Colors, type and shapes follow the Pastel-Tech design system, in light and dark. Its soft card shadow is left out on purpose: in WPF it renders each card to a separate bitmap and costs tens of MB at high DPI.
+Colors, type and shapes follow the Pastel-Tech design system, in light and dark, with theme-aware scrollbars, complete interactive states, and configurable accent palettes (`lavender`, `mint`, `sky`, `rose`, `peach`, or a custom `#RRGGBB` hex derived into harmonious light/dark tokens). All color tokens live in `src/Themes/Light.xaml` and `src/Themes/Dark.xaml`—no hardcoded hex colors exist in views or `App.xaml`. Its soft card shadow is left out on purpose: in WPF it renders each card to a separate bitmap and costs tens of MB at high DPI.
+
+UX states, microcopy, and form ergonomics are documented in [docs/ux/settings-and-panel-ux.md](docs/ux/settings-and-panel-ux.md).

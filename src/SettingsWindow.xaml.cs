@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using PrReviewPanel.Core;
 
 namespace PrReviewPanel;
@@ -22,6 +23,11 @@ public partial class SettingsWindow : Window
     }
 
     private sealed record ThemeOption(string Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record PaletteChoice(string Key, string Label, Brush SwatchBrush)
     {
         public override string ToString() => Label;
     }
@@ -48,6 +54,8 @@ public partial class SettingsWindow : Window
     private readonly CancellationTokenSource _lifetimeCts = new();
     private bool _saving;
     private bool _closed;
+    private bool _accountErrorShown;
+    private bool _customHexErrorShown;
 
     public SettingsWindow(GhClient gh, Settings current, bool darkChrome = false)
     {
@@ -73,6 +81,16 @@ public partial class SettingsWindow : Window
         ThemeBox.ItemsSource = ThemeOptions;
         ThemeBox.SelectedItem = ThemeOptions.FirstOrDefault(t =>
             string.Equals(t.Value, current.Theme.Trim(), StringComparison.OrdinalIgnoreCase)) ?? ThemeOptions[0];
+
+        var paletteChoices = AccentPalettes.Options
+            .Select(o => new PaletteChoice(o.Key, o.Label, AccentPalettes.BrushFromHex(o.SwatchHex)))
+            .ToList();
+        PaletteBox.ItemsSource = paletteChoices;
+        var selectedPalette = AccentPalettes.NormalizeKey(current.AccentPalette);
+        PaletteBox.SelectedItem = paletteChoices.FirstOrDefault(p => p.Key == selectedPalette) ?? paletteChoices[0];
+        CustomHexBox.Text = string.IsNullOrWhiteSpace(current.CustomAccentHex) ? "#8F6FFF" : current.CustomAccentHex.Trim();
+        UpdateCustomHexVisibility();
+        UpdateCustomHexPreview();
 
         AccountBox.Text = current.Login;
 
@@ -175,8 +193,19 @@ public partial class SettingsWindow : Window
 
     private void ShowAccountError(string message)
     {
+        _accountErrorShown = true;
         AccountErrorText.Text = message;
         AccountErrorText.Visibility = Visibility.Visible;
+    }
+
+    private void AccountBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (!_accountErrorShown) return;
+        if (!string.IsNullOrWhiteSpace(CurrentLoginInput()))
+        {
+            _accountErrorShown = false;
+            AccountErrorText.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void AccountBox_LostFocus(object sender, RoutedEventArgs e)
@@ -184,7 +213,46 @@ public partial class SettingsWindow : Window
         if (string.IsNullOrWhiteSpace(CurrentLoginInput()))
             ShowAccountError("Ingresa o selecciona una cuenta de GitHub.");
         else
+        {
+            _accountErrorShown = false;
             AccountErrorText.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void PaletteBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
+        UpdateCustomHexVisibility();
+
+    private void UpdateCustomHexVisibility()
+    {
+        var isCustom = (PaletteBox.SelectedItem as PaletteChoice)?.Key == AccentPalettes.CustomKey;
+        CustomHexRow.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateCustomHexPreview()
+    {
+        if (AccentPalettes.TryParseHex(CustomHexBox.Text, out var color))
+        {
+            CustomHexPreview.Background = new SolidColorBrush(color);
+            if (_customHexErrorShown)
+            {
+                _customHexErrorShown = false;
+                CustomHexErrorText.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
+    private void CustomHexBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        UpdateCustomHexPreview();
+
+    private void CustomHexBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if ((PaletteBox.SelectedItem as PaletteChoice)?.Key != AccentPalettes.CustomKey) return;
+        if (!AccentPalettes.TryParseHex(CustomHexBox.Text, out _))
+        {
+            _customHexErrorShown = true;
+            CustomHexErrorText.Text = "Usa un color hexadecimal válido, por ejemplo #8F6FFF.";
+            CustomHexErrorText.Visibility = Visibility.Visible;
+        }
     }
 
     private async void Redetect_Click(object sender, RoutedEventArgs e) => await DetectAccountsAsync();
@@ -215,6 +283,17 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        var paletteKey = (PaletteBox.SelectedItem as PaletteChoice)?.Key ?? AccentPalettes.DefaultKey;
+        var customHex = CustomHexBox.Text.Trim();
+        if (paletteKey == AccentPalettes.CustomKey && !AccentPalettes.TryParseHex(customHex, out _))
+        {
+            _customHexErrorShown = true;
+            CustomHexErrorText.Text = "Usa un color hexadecimal válido, por ejemplo #8F6FFF.";
+            CustomHexErrorText.Visibility = Visibility.Visible;
+            CustomHexBox.Focus();
+            return;
+        }
+
         _saving = true;
         SaveButton.IsEnabled = false;
         SaveButton.Content = "Validando…";
@@ -239,6 +318,10 @@ public partial class SettingsWindow : Window
                 Org = OrgBox.Text.Trim(),
                 RefreshMinutes = (IntervalBox.SelectedItem as IntOption)?.Value ?? _initial.SafeRefreshMinutes,
                 Theme = (ThemeBox.SelectedItem as ThemeOption)?.Value ?? _initial.Theme,
+                AccentPalette = paletteKey,
+                CustomAccentHex = AccentPalettes.TryParseHex(customHex, out var parsedHex)
+                    ? AccentPalettes.FormatHex(parsedHex)
+                    : "",
                 TrayMinimizeHintShown = _initial.TrayMinimizeHintShown,
                 StartMinimized = StartMinimizedCheck.IsChecked == true,
                 NotificationsEnabled = NotificationsCheck.IsChecked == true,

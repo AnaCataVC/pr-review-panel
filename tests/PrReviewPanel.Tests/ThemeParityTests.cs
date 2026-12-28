@@ -44,12 +44,15 @@ public class ThemeParityTests
         var themeKeys = ThemeKeys(Path.Combine("src", "Themes", "Light.xaml"));
         var mainWindowXaml = File.ReadAllText(Path.Combine(root, "src", "MainWindow.xaml"));
         var settingsWindowXaml = File.ReadAllText(Path.Combine(root, "src", "SettingsWindow.xaml"));
+        var trayFlyoutXaml = File.ReadAllText(Path.Combine(root, "src", "TrayFlyoutWindow.xaml"));
         var appXaml = File.ReadAllText(Path.Combine(root, "src", "App.xaml"));
 
         Assert.Empty(HexColorRegex.Matches(mainWindowXaml));
         Assert.Empty(HexColorRegex.Matches(settingsWindowXaml));
+        Assert.Empty(HexColorRegex.Matches(trayFlyoutXaml));
+        Assert.Empty(HexColorRegex.Matches(appXaml));
 
-        var referencedKeys = DynamicResourceRegex.Matches(mainWindowXaml + "\n" + settingsWindowXaml + "\n" + appXaml)
+        var referencedKeys = DynamicResourceRegex.Matches(mainWindowXaml + "\n" + settingsWindowXaml + "\n" + trayFlyoutXaml + "\n" + appXaml)
             .Select(m => m.Groups[1].Value)
             .ToHashSet(StringComparer.Ordinal);
 

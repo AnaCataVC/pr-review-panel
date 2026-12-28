@@ -11,6 +11,12 @@
   <SolidColorBrush x:Key="Accent" Color="#A855F7"/>
   <SolidColorBrush x:Key="LinkInk" Color="#C7B8EA"/>
   <SolidColorBrush x:Key="Error" Color="#F49AB9"/>
+  <SolidColorBrush x:Key="PrimaryButtonFg" Color="#2A1B5E"/>
+  <LinearGradientBrush x:Key="PrimaryGradient" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#C7B8EA" Offset="0"/>
+    <GradientStop Color="#A78BFA" Offset="1"/>
+  </LinearGradientBrush>
+  <DropShadowEffect x:Key="Glow" Color="#A855F7" Opacity="0.30" BlurRadius="20" ShadowDepth="0"/>
 
   <!-- The design system defines badges for light only; these keep each hue, darkened for the dark surface. -->
   <SolidColorBrush x:Key="PinkBg" Color="#45293D"/><SolidColorBrush x:Key="PinkBorder" Color="#7E4767"/><SolidColorBrush x:Key="PinkInk" Color="#F7C6D9"/>

@@ -19,6 +19,12 @@ public sealed class Settings
     /// <summary>"system" follows the Windows app theme; "light" or "dark" pin one.</summary>
     public string Theme { get; set; } = "system";
 
+    /// <summary>Named accent palette ("lavender", "mint", "sky", "rose", "peach", or "custom").</summary>
+    public string AccentPalette { get; set; } = AccentPalettes.DefaultKey;
+
+    /// <summary>Optional custom accent color in #RRGGBB format, used when AccentPalette is "custom".</summary>
+    public string CustomAccentHex { get; set; } = "";
+
     /// <summary>One-time flag so the tray-minimize hint is only shown on the first close.</summary>
     public bool TrayMinimizeHintShown { get; set; }
 

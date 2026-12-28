@@ -11,6 +11,12 @@
   <SolidColorBrush x:Key="Accent" Color="#8F6FFF"/>
   <SolidColorBrush x:Key="LinkInk" Color="#5B3FA8"/>
   <SolidColorBrush x:Key="Error" Color="#C23B6B"/>
+  <SolidColorBrush x:Key="PrimaryButtonFg" Color="#2A1B5E"/>
+  <LinearGradientBrush x:Key="PrimaryGradient" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#C7B8EA" Offset="0"/>
+    <GradientStop Color="#A78BFA" Offset="1"/>
+  </LinearGradientBrush>
+  <DropShadowEffect x:Key="Glow" Color="#8F6FFF" Opacity="0.30" BlurRadius="20" ShadowDepth="0"/>
 
   <!-- Badge tones, flattened onto white so they stay opaque. -->
   <SolidColorBrush x:Key="PinkBg" Color="#FBE3EC"/><SolidColorBrush x:Key="PinkBorder" Color="#EFA9C4"/><SolidColorBrush x:Key="PinkInk" Color="#9D2B63"/>

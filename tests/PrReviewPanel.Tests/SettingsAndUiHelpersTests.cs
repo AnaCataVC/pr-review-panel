@@ -22,6 +22,39 @@ public class SettingsAndUiHelpersTests
         var defaults = new Settings();
         Assert.False(defaults.StartMinimized);
         Assert.True(defaults.NotificationsEnabled);
+        Assert.Equal("lavender", defaults.AccentPalette);
+        Assert.Equal("", defaults.CustomAccentHex);
+    }
+
+    [Fact]
+    public void AccentPalettes_normalizes_keys_parses_hex_and_resolves_light_dark_tokens()
+    {
+        Assert.Equal("lavender", AccentPalettes.NormalizeKey(null));
+        Assert.Equal("lavender", AccentPalettes.NormalizeKey("unknown"));
+        Assert.Equal("mint", AccentPalettes.NormalizeKey(" MINT "));
+        Assert.Equal("custom", AccentPalettes.NormalizeKey("custom"));
+
+        Assert.True(AccentPalettes.TryParseHex("#10B981", out var color));
+        Assert.Equal("#10B981", AccentPalettes.FormatHex(color));
+        Assert.True(AccentPalettes.TryParseHex("3b82f6", out var noHash));
+        Assert.Equal("#3B82F6", AccentPalettes.FormatHex(noHash));
+        Assert.False(AccentPalettes.TryParseHex("#123", out _));
+        Assert.False(AccentPalettes.TryParseHex("not-a-color", out _));
+
+        var light = AccentPalettes.Resolve("mint", "", dark: false);
+        var dark = AccentPalettes.Resolve("mint", "", dark: true);
+        Assert.NotEqual(light.AccentHex, dark.AccentHex);
+
+        var customLight = AccentPalettes.Resolve("custom", "#FF6600", dark: false);
+        var customDark = AccentPalettes.Resolve("custom", "#FF6600", dark: true);
+        Assert.NotEqual(customLight.AccentHex, customDark.AccentHex);
+        Assert.True(AccentPalettes.TryParseHex(customLight.GradientStartHex, out _));
+        Assert.True(AccentPalettes.TryParseHex(customLight.ButtonFgHex, out _));
+
+        // Invalid custom hex falls back gracefully to default lavender preset.
+        var fallback = AccentPalettes.Resolve("custom", "bad", dark: false);
+        var lavender = AccentPalettes.Resolve("lavender", "", dark: false);
+        Assert.Equal(lavender, fallback);
     }
 
     [Fact]
